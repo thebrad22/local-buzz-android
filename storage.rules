@@ -1,0 +1,120 @@
+rules_version = '2';
+
+// LocalBuzz Storage security rules — Chunk 3 (Firestore data model +
+// Storage path conventions, see DATA_MODEL.md).
+//
+// Do not weaken these rules to unblock development:
+//   - no public writes
+//   - no "any authenticated user may upload to any path"
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // ---- Reusable helper functions ----
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwnerPath(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // .get('admin', false) — not request.auth.token.admin — since a token
+    // with no 'admin' claim key at all (the common case for non-admin
+    // users) throws on direct property access instead of returning false
+    // (see firestore.rules' hasRole() for the same fix, verified against
+    // the real emulator).
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.get('admin', false) == true;
+    }
+
+    function isPermittedImageType() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp|heic)');
+    }
+
+    function isPermittedDocumentType() {
+      return request.resource.contentType.matches('application/pdf') ||
+        request.resource.contentType.matches('image/(jpeg|png)');
+    }
+
+    function isUnderMaxSize(maxBytes) {
+      return request.resource.size < maxBytes;
+    }
+
+    // Cross-service rules (firestore.get()/firestore.exists() from Storage
+    // rules) were attempted here to verify business ownership/management
+    // directly, matching Firebase's documented
+    // `firestore.get(/databases/(default)/documents/...)` syntax exactly.
+    // Verified empirically against the real Firestore + Storage emulators
+    // (see PROJECT_STATE.md) that this consistently fails at runtime
+    // ("Null value error") in this environment despite correct syntax, so
+    // — per this chunk's own instructions ("where Storage rules cannot
+    // safely verify Firestore ownership... without excessive complexity,
+    // use... documented conservative restrictions") — business-asset paths
+    // below fall back to admin-only writes until a trusted Cloud Function
+    // upload flow (verifying ownership server-side, e.g. via a signed
+    // upload authorization or Admin-SDK-mediated write) replaces this.
+    // Revisit the cross-service approach if a future Firebase CLI release
+    // fixes the emulator behavior.
+
+    // ==================== users/{uid}/profile/{fileName} ====================
+
+    match /users/{uid}/profile/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isOwnerPath(uid) && isPermittedImageType() && isUnderMaxSize(5 * 1024 * 1024);
+    }
+
+    // ==================== businesses/{businessId}/logo|cover/{fileName} ====================
+
+    match /businesses/{businessId}/logo/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && isPermittedImageType() && isUnderMaxSize(10 * 1024 * 1024);
+    }
+
+    match /businesses/{businessId}/cover/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && isPermittedImageType() && isUnderMaxSize(10 * 1024 * 1024);
+    }
+
+    // ==================== businesses/{businessId}/events/{eventId}/{fileName} ====================
+
+    match /businesses/{businessId}/events/{eventId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && isPermittedImageType() && isUnderMaxSize(10 * 1024 * 1024);
+    }
+
+    // ==================== businesses/{businessId}/specials/{specialId}/{fileName} ====================
+
+    match /businesses/{businessId}/specials/{specialId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && isPermittedImageType() && isUnderMaxSize(10 * 1024 * 1024);
+    }
+
+    // ==================== businesses/{businessId}/verification/{requestId}/{fileName} ====================
+
+    match /businesses/{businessId}/verification/{requestId}/{fileName} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() && isPermittedDocumentType() && isUnderMaxSize(15 * 1024 * 1024);
+    }
+
+    // ==================== buzz/{channelId}/{uid}/{messageId}/{fileName} ====================
+
+    match /buzz/{channelId}/{uid}/{messageId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isOwnerPath(uid) && isPermittedImageType() && isUnderMaxSize(8 * 1024 * 1024);
+    }
+
+    // ==================== exports/{uid}/{requestId}/{fileName} ====================
+
+    match /exports/{uid}/{requestId}/{fileName} {
+      allow read: if isOwnerPath(uid);
+      allow write: if false;
+    }
+
+    // ==================== Deny-by-default fallback ====================
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

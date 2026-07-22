@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Minimal XML parent theme — Compose (LocalBuzzTheme, see
+      core/designsystem/theme/Theme.kt) owns all real theming. This exists
+      only because Android requires a manifest theme and the system splash
+      screen theme (below) must extend something.
+    -->
+    <style name="Theme.LocalBuzz" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!--
+      Android 12+ system splash screen (androidx.core.splashscreen). Shown
+      only for the unavoidable cold-start gap before Compose's own branded
+      SplashRoute takes over — see MainActivity.kt.
+    -->
+    <style name="Theme.LocalBuzz.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.LocalBuzz</item>
+    </style>
+</resources>

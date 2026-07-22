@@ -1,0 +1,7 @@
+/**
+ * Cloud Functions entry point. Kept intentionally thin — every function is
+ * implemented in its own module under `src/functions/` and just re-exported
+ * here. Do not add function logic directly to this file.
+ */
+export { healthCheck } from "./functions/healthCheck";
+export { provisionUserProfile } from "./functions/provisionUserProfile";

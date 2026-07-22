@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      XML-level colors used only where Compose can't reach: the system splash
+      screen theme and the adaptive launcher icon background. Everything
+      inside Compose screens uses core/designsystem/color/Color.kt via
+      MaterialTheme.colorScheme instead of these.
+    -->
+    <color name="buzz_blue">#2563EB</color>
+    <color name="buzz_blue_dark">#1E3A8A</color>
+    <color name="splash_background">#FAFAFA</color>
+</resources>

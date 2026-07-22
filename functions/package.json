@@ -1,0 +1,43 @@
+{
+  "name": "localbuzz-functions",
+  "description": "LocalBuzz Cloud Functions for Firebase (v2, TypeScript)",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": "22"
+  },
+  "main": "lib/index.js",
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "lint": "eslint src test",
+    "lint:fix": "eslint src test --fix",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:rules": "firebase emulators:exec --config ../firebase.json --project demo-localbuzz --only firestore,storage \"jest --config jest.rules.config.js\"",
+    "serve": "npm run build && firebase emulators:start --only functions",
+    "shell": "npm run build && firebase functions:shell",
+    "start": "npm run shell",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.10.0",
+    "firebase-functions": "^7.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.19.0",
+    "@firebase/rules-unit-testing": "^5.0.1",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.1",
+    "eslint": "^10.7.0",
+    "firebase-functions-test": "^3.5.0",
+    "jest": "^30.4.2",
+    "ts-jest": "^29.4.11",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.65.0"
+  },
+  "overrides": {
+    "typescript": "~5.9.3"
+  }
+}

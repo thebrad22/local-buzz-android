@@ -1,0 +1,46 @@
+*.iml
+.gradle/
+.claude/scheduled_tasks.lock
+.kotlin/
+.idea/
+.DS_Store
+build/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Firebase — never commit real project credentials.
+app/google-services.json
+*.jks
+*.keystore
+
+# RevenueCat / other local-only secrets live in local.properties only.
+
+# Firebase CLI / project selection — local unless explicitly committed later
+# (see FIREBASE_SETUP.md "Firebase project selection").
+.firebaserc
+
+# Firebase Emulator Suite — local runtime state, debug logs, exported data.
+.firebase-emulator-data/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+pubsub-debug.log
+
+# Portable local toolchain (Node.js etc.) downloaded for this environment —
+# never committed, never required by a fresh checkout.
+.tools/
+
+# Functions — local secrets, dependencies, build output.
+functions/node_modules/
+functions/lib/
+functions/.env.local
+functions/.secret.local
+functions/*.tsbuildinfo
+
+# Service-account credentials must never be committed — deployed Functions
+# use Application Default Credentials / emulator auth instead (see SECRETS.md).
+*service-account*.json
+*serviceAccountKey*.json

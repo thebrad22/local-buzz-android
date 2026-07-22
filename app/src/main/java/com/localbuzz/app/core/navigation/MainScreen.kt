@@ -1,0 +1,98 @@
+package com.localbuzz.app.core.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.localbuzz.app.feature.account.accountScreen
+import com.localbuzz.app.feature.business.businessScreens
+import com.localbuzz.app.feature.buzz.buzzScreen
+import com.localbuzz.app.feature.debug.debugInfoScreen
+import com.localbuzz.app.feature.details.placeholderScreen
+import com.localbuzz.app.feature.explore.exploreScreen
+import com.localbuzz.app.feature.home.homeScreen
+import com.localbuzz.app.feature.saved.savedItemsScreen
+import com.localbuzz.app.feature.subscription.subscriptionScreen
+import com.localbuzz.app.feature.trips.tripsScreens
+
+/**
+ * Hosts the 5 bottom-navigation destinations plus every screen reached
+ * "from" Main that isn't itself a tab (business management, subscription,
+ * saved items, trip creation, debug tooling, generic placeholders). Uses its
+ * own [NavHostController] so it never re-enters Splash/Auth/Onboarding.
+ */
+@Composable
+fun MainScreen() {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+    val showBottomBar = TopLevelDestination.entries.any { destination ->
+        currentDestination?.hasRoute(destination.route::class) == true
+    }
+
+    Scaffold(
+        bottomBar = {
+            if (showBottomBar) {
+                LocalBuzzBottomBar(
+                    currentDestination = currentDestination,
+                    onNavigate = navController::navigateToTopLevel,
+                )
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = MainRoutes.Home,
+            modifier = Modifier.padding(padding),
+        ) {
+            homeScreen(navController)
+            exploreScreen(navController)
+            buzzScreen(navController)
+            tripsScreens(navController)
+            accountScreen(
+                navController = navController,
+                onNavigateToMyTrips = { navController.navigateToTopLevel(TopLevelDestination.TRIPS) },
+            )
+            businessScreens(navController)
+            subscriptionScreen(navController)
+            savedItemsScreen(navController)
+            debugInfoScreen(navController)
+            placeholderScreen(navController)
+        }
+    }
+}
+
+@Composable
+private fun LocalBuzzBottomBar(
+    currentDestination: NavDestination?,
+    onNavigate: (TopLevelDestination) -> Unit,
+) {
+    NavigationBar {
+        TopLevelDestination.entries.forEach { destination ->
+            val selected = currentDestination?.hasRoute(destination.route::class) == true
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onNavigate(destination) },
+                icon = {
+                    Icon(
+                        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                        contentDescription = null,
+                    )
+                },
+                label = { Text(stringResource(destination.labelRes)) },
+            )
+        }
+    }
+}

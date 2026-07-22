@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      Coarse+fine requested together (system dialog lets the user grant only
+      coarse) from the onboarding Location step, only after the user taps
+      "Use current location" — never at app startup. No background location
+      permission exists anywhere in this manifest, matching APP_SPEC.md's
+      explicit "no background location" requirement.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!--
+      Runtime-requested on API 33+ only (AGP/the OS ignore this declaration
+      below API 33); requested from the onboarding Notifications step after
+      the user taps "Enable notifications", never at startup.
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:name=".LocalBuzzApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LocalBuzz"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.LocalBuzz.Splash"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Inert without google-services.json: FCM never delivers to this
+          service unless Firebase Messaging is actually configured. See
+          core/firebase/LocalBuzzMessagingService.kt — no token is persisted
+          or uploaded yet, no notification permission is requested.
+        -->
+        <service
+            android:name=".core.firebase.LocalBuzzMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+    </application>
+
+</manifest>

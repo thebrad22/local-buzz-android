@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  No user data is backed up yet — this chunk has no local database or
+  DataStore. Revisit once Firestore offline cache / DataStore preferences
+  exist in later chunks.
+-->
+<full-backup-content>
+</full-backup-content>

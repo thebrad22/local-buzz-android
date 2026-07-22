@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LocalBuzz</string>
+
+    <!-- Bottom navigation labels -->
+    <string name="nav_home">Home</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_buzz">Buzz</string>
+    <string name="nav_trips">Trips</string>
+    <string name="nav_account">Account</string>
+
+    <!-- Account row placeholder destinations -->
+    <string name="account_notifications_title">Notifications</string>
+    <string name="account_notifications_message">Per-category notification preferences (events, specials, Buzz activity, trip reminders, business updates) will be added in a later chunk.</string>
+    <string name="account_privacy_title">Privacy and security</string>
+    <string name="account_privacy_message">Privacy controls, blocked users, data export, and account deletion will be added in a later chunk.</string>
+    <string name="account_help_title">Help</string>
+    <string name="account_help_message">Help articles and a feedback form will be added in a later chunk.</string>
+</resources>

@@ -1,0 +1,415 @@
+rules_version = '2';
+
+// LocalBuzz Firestore security rules — Chunk 3 (Firestore data model).
+//
+// Collection-specific rules for every collection in DATA_MODEL.md. Deny is
+// always the fallback for anything not explicitly matched below.
+//
+// Do not weaken these rules to unblock development:
+//   - no `allow read, write: if true;`
+//   - no blanket `allow read, write: if request.auth != null;`
+// Emulator seeding must use the Admin SDK (see scripts/seed-emulator.sh),
+// which bypasses these rules by design.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ==================== Helper functions ====================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Custom claims are the only trusted source of privileged roles
+    // (APP_SPEC.md §8) — never a client-writable field.
+    // request.auth.token.get(role, false) — NOT request.auth.token[role] —
+    // since bracket access on a genuinely-absent claim key throws
+    // ("Property ... is undefined") rather than returning null. Almost
+    // every real user token has no 'admin'/'moderator' key at all (as
+    // opposed to it being present-and-false), so the unsafe form denied
+    // ordinary users' unrelated reads/writes with an evaluation error
+    // instead of a clean `false` — caught by actually running the rules
+    // tests against the emulator (see PROJECT_STATE.md).
+    function hasRole(role) {
+      return isSignedIn() && request.auth.token.get(role, false) == true;
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isModerator() {
+      return hasRole('moderator') || isAdmin();
+    }
+
+    function isActiveAccount() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'active';
+    }
+
+    function businessDoc(businessId) {
+      return get(/databases/$(database)/documents/businesses/$(businessId));
+    }
+
+    function businessExists(businessId) {
+      return exists(/databases/$(database)/documents/businesses/$(businessId));
+    }
+
+    // Owner or manager of the given business — used to gate event/special
+    // create+update and business-profile edits.
+    function controlsBusiness(businessId) {
+      return isSignedIn() && businessExists(businessId) &&
+        (businessDoc(businessId).data.ownerUid == request.auth.uid ||
+          request.auth.uid in businessDoc(businessId).data.managerUids);
+    }
+
+    function isValidString(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    function hasOnlyAllowedFields(data, allowed) {
+      return data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    function affectedKeysOnly(allowed) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    // ==================== users/{uid} ====================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      // Chunk 4: account creation moved to the trusted `provisionUserProfile`
+      // callable (Admin SDK, bypasses rules entirely) — clients can no
+      // longer create this document themselves, even with an otherwise-
+      // valid payload. See AUTH_SETUP.md / SECURITY.md.
+      allow create: if false;
+
+      // roles / accountStatus / isBusinessOwner are never in this allowlist —
+      // server-only (SECURITY.md).
+      allow update: if isOwner(uid) &&
+        affectedKeysOnly(['displayName', 'photoUrl', 'onboardingComplete', 'email', 'lastActiveAt', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /private/profile {
+        allow read, create: if isOwner(uid);
+
+        allow update: if isOwner(uid) &&
+          request.resource.data.searchRadiusMiles is number &&
+          request.resource.data.searchRadiusMiles >= 1 &&
+          request.resource.data.searchRadiusMiles <= 100 &&
+          request.resource.data.interests.size() <= 20;
+
+        allow delete: if false;
+      }
+
+      match /savedItems/{savedItemId} {
+        allow read, delete: if isOwner(uid);
+        // update (not just create) so re-saving the same deterministic ID
+        // is a safe, idempotent no-op — a plain .set() on an existing doc
+        // evaluates as an update, not a create (see PROJECT_STATE.md).
+        allow create, update: if isOwner(uid) &&
+          request.resource.data.entityType in ['event', 'special', 'business'];
+      }
+    }
+
+    // ==================== publicProfiles/{uid} ====================
+
+    match /publicProfiles/{uid} {
+      allow read: if isSignedIn();
+
+      // Chunk 4: same provisioning-callable-only change as users/{uid} above.
+      allow create: if false;
+
+      // supporterBadge is never in this allowlist — server-only (SECURITY.md).
+      allow update: if isOwner(uid) &&
+        affectedKeysOnly(['displayName', 'photoUrl', 'bio', 'approximateAreaLabel', 'updatedAt']) &&
+        isValidString(request.resource.data.get('bio', ''), 0, 280);
+
+      allow delete: if false;
+    }
+
+    // ==================== businesses/{businessId} ====================
+
+    match /businesses/{businessId} {
+      allow read: if resource.data.status == 'active' ||
+        (isSignedIn() && (resource.data.ownerUid == request.auth.uid || request.auth.uid in resource.data.managerUids)) ||
+        isAdmin();
+
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.managerUids == [] &&
+        request.resource.data.verificationStatus == 'unverified' &&
+        request.resource.data.status == 'draft' &&
+        isValidString(request.resource.data.name, 1, 120);
+
+      // verificationStatus / verificationMethod / managerUids / suspended
+      // status are never in this allowlist for owner/manager — server- or
+      // admin-only (SECURITY.md). Admins may change anything.
+      allow update: if isAdmin() ||
+        ((resource.data.ownerUid == request.auth.uid || request.auth.uid in resource.data.managerUids) &&
+          affectedKeysOnly([
+            'name', 'normalizedName', 'slug', 'category', 'description', 'email', 'phone',
+            'websiteUrl', 'socialLinks', 'address', 'geo', 'geohash', 'city', 'state', 'country',
+            'timezone', 'hours', 'logoUrl', 'coverImageUrl', 'profileCompleteness', 'updatedAt',
+          ]));
+
+      allow delete: if false;
+    }
+
+    match /businessVerificationRequests/{requestId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.requesterUid == request.auth.uid &&
+        controlsBusiness(request.resource.data.businessId) &&
+        request.resource.data.status == 'pending';
+
+      allow read: if isSignedIn() &&
+        (resource.data.requesterUid == request.auth.uid || controlsBusiness(resource.data.businessId) || isAdmin());
+
+      // Review fields (reviewerUid/reviewReason/status transitions) are admin-only.
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // ==================== events/{eventId} ====================
+
+    match /events/{eventId} {
+      allow read: if resource.data.status == 'published' ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        (resource.data.get('businessId', null) != null && controlsBusiness(resource.data.businessId)) ||
+        isAdmin();
+
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        (request.resource.data.get('businessId', null) == null || controlsBusiness(request.resource.data.businessId)) &&
+        request.resource.data.status == 'draft' &&
+        request.resource.data.verificationStatus == 'unverified' &&
+        request.resource.data.sourceType == 'business' &&
+        request.resource.data.sponsored == false &&
+        request.resource.data.popularityScore == 0 &&
+        (request.resource.data.get('endAt', null) == null || request.resource.data.endAt > request.resource.data.startAt) &&
+        isValidString(request.resource.data.title, 1, 150);
+
+      // source*/verificationStatus/sponsored/popularityScore are never in
+      // this allowlist — server-only (SECURITY.md).
+      allow update: if isAdmin() ||
+        ((resource.data.ownerUid == request.auth.uid ||
+            (resource.data.get('businessId', null) != null && controlsBusiness(resource.data.businessId))) &&
+          affectedKeysOnly([
+            'organizerName', 'title', 'normalizedTitle', 'description', 'category', 'imageUrl',
+            'venueName', 'address', 'geo', 'geohash', 'city', 'state', 'country', 'timezone',
+            'startAt', 'endAt', 'recurrence', 'cost', 'ticketUrl', 'familyFriendly', 'ageRestriction',
+            'capacity', 'status', 'publishedAt', 'cancelledAt', 'updatedAt',
+          ]));
+
+      allow delete: if false;
+    }
+
+    // ==================== specials/{specialId} ====================
+
+    match /specials/{specialId} {
+      allow read: if resource.data.status == 'published' ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        controlsBusiness(resource.data.businessId) ||
+        isAdmin();
+
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        controlsBusiness(request.resource.data.businessId) &&
+        request.resource.data.status == 'draft' &&
+        request.resource.data.sponsored == false &&
+        request.resource.data.popularityScore == 0 &&
+        request.resource.data.expiresAt > request.resource.data.startsAt &&
+        (request.resource.data.get('originalPrice', null) == null || request.resource.data.originalPrice >= 0) &&
+        (request.resource.data.get('offerPrice', null) == null || request.resource.data.offerPrice >= 0) &&
+        isValidString(request.resource.data.title, 1, 150);
+
+      allow update: if isAdmin() ||
+        ((resource.data.ownerUid == request.auth.uid || controlsBusiness(resource.data.businessId)) &&
+          affectedKeysOnly([
+            'title', 'normalizedTitle', 'description', 'imageUrl', 'originalPrice', 'offerPrice',
+            'currency', 'couponCode', 'terms', 'startsAt', 'expiresAt', 'redemptionUrl',
+            'redemptionInstructions', 'inStore', 'online', 'quantityCap', 'address', 'geo', 'geohash',
+            'city', 'state', 'country', 'timezone', 'status', 'publishedAt', 'updatedAt',
+          ]));
+
+      allow delete: if false;
+    }
+
+    // ==================== buzzChannels/{channelId} ====================
+
+    match /buzzChannels/{channelId} {
+      allow read: if isSignedIn() && resource.data.status in ['active', 'read_only'];
+      // Channel creation/configuration is admin/server-only.
+      allow write: if isAdmin();
+
+      match /messages/{messageId} {
+        allow read: if isActiveAccount();
+
+        allow create: if isActiveAccount() &&
+          request.resource.data.authorUid == request.auth.uid &&
+          request.resource.data.moderationStatus == 'approved' &&
+          request.resource.data.reactionCounts.size() == 0 &&
+          (request.resource.data.get('text', null) == null || isValidString(request.resource.data.text, 1, 1000)) &&
+          (request.resource.data.get('replyToMessageId', null) == null ||
+            exists(/databases/$(database)/documents/buzzChannels/$(channelId)/messages/$(request.resource.data.replyToMessageId)));
+
+        // Author edit (own text, within the edit window) or soft-delete —
+        // moderationStatus/moderationLabels/reactionCounts are never in this
+        // allowlist for the author.
+        allow update: if (resource.data.authorUid == request.auth.uid &&
+            affectedKeysOnly(['text', 'editedAt']) &&
+            request.time < resource.data.createdAt + duration.value(15, 'm')) ||
+          (resource.data.authorUid == request.auth.uid &&
+            affectedKeysOnly(['text', 'imageUrl', 'deletedAt'])) ||
+          (isModerator() && affectedKeysOnly(['moderationStatus', 'moderationLabels']));
+
+        allow delete: if false;
+      }
+    }
+
+    // ==================== trips/{tripId} ====================
+
+    match /trips/{tripId} {
+      allow read, delete: if isOwner(resource.data.ownerUid);
+
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.startDate <= request.resource.data.endDate &&
+        request.resource.data.interests.size() <= 20 &&
+        isValidString(request.resource.data.name, 1, 100);
+
+      allow update: if isOwner(resource.data.ownerUid);
+
+      match /items/{itemId} {
+        function tripOwnerUid() {
+          return get(/databases/$(database)/documents/trips/$(tripId)).data.ownerUid;
+        }
+
+        allow read, update, delete: if isOwner(tripOwnerUid());
+
+        allow create: if isOwner(tripOwnerUid()) &&
+          request.resource.data.sortOrder >= 0 &&
+          request.resource.data.sortOrder <= 10000 &&
+          request.resource.data.verificationStatus == 'unverified' &&
+          isValidString(request.resource.data.title, 1, 150);
+      }
+    }
+
+    // ==================== entitlements/{uid} ====================
+
+    match /entitlements/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // ==================== reports/{reportId} ====================
+
+    match /reports/{reportId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.reporterUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.entityType in ['event', 'special', 'business', 'buzz_message', 'user'] &&
+        isValidString(request.resource.data.reason, 1, 200);
+
+      allow read: if isSignedIn() && (resource.data.reporterUid == request.auth.uid || isModerator());
+      allow update: if isModerator();
+      allow delete: if false;
+    }
+
+    // ==================== blocks/{uid}/blockedUsers/{blockedUid} ====================
+
+    match /blocks/{uid}/blockedUsers/{blockedUid} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && uid != blockedUid;
+      allow update: if false;
+    }
+
+    // ==================== notifications/{uid}/items/{notificationId} ====================
+
+    match /notifications/{uid}/items/{notificationId} {
+      allow read: if isOwner(uid);
+      allow update: if isOwner(uid) && affectedKeysOnly(['readAt']);
+      allow create, delete: if false;
+    }
+
+    // ==================== fcmTokens/{uid}/tokens/{tokenId} ====================
+
+    match /fcmTokens/{uid}/tokens/{tokenId} {
+      allow read, create, update, delete: if isOwner(uid);
+    }
+
+    // ==================== appConfig/{documentId} ====================
+
+    match /appConfig/{documentId} {
+      // Only documents explicitly marked isPublic are readable — see
+      // DATA_MODEL.md. Everything else (including the marker field itself)
+      // is server-write only.
+      allow read: if resource.data.get('isPublic', false) == true;
+      allow write: if false;
+    }
+
+    // ==================== Backend-controlled collections ====================
+    // Server/Admin SDK writes only (bypasses rules) — client rules below
+    // only ever grant reads, and only where the product spec calls for it.
+
+    match /externalSearchCache/{cacheId} {
+      allow read, write: if false;
+    }
+
+    match /aiUsage/{uid}/days/{yyyyMMdd} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /moderationQueue/{itemId} {
+      allow read: if isModerator();
+      allow write: if false;
+    }
+
+    match /analyticsDaily/{documentId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /feedback/{feedbackId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        isValidString(request.resource.data.message, 1, 2000);
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update, delete: if false;
+    }
+
+    match /dataExportRequests/{requestId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.status == 'pending';
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update, delete: if false;
+    }
+
+    match /accountDeletionRequests/{requestId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.status == 'pending';
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update, delete: if false;
+    }
+
+    // ==================== Deny-by-default fallback ====================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

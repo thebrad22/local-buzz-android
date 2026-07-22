@@ -1,0 +1,16 @@
+node_modules/
+lib/
+*.tsbuildinfo
+
+# Local-only env files — see .env.example and FIREBASE_SETUP.md / SECRETS.md.
+.env.local
+.secret.local
+
+# Firebase CLI local state.
+.runtimeconfig.json
+firebase-debug.log
+firebase-debug.*.log
+
+# Never commit a service-account credential.
+*service-account*.json
+*serviceAccountKey*.json

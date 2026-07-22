@@ -1,0 +1,20 @@
+# Copy this file to `local.properties` (already .gitignore'd) and fill in the
+# values you have. Every value is optional for this chunk — the app compiles
+# and runs with none of them set.
+
+# sdk.dir=/path/to/Android/sdk
+
+# RevenueCat PUBLIC Android SDK key (never the secret key). Leave unset until
+# the subscriptions chunk; the app reports "billing not configured" without it.
+# REVENUECAT_PUBLIC_SDK_KEY=
+
+# Overrides the debug-only app-start destination without touching code.
+# One of: auth | onboarding | main. Defaults to "main" for fast UI iteration.
+# See PROJECT_STATE.md / README.md for how the debug menu also controls this.
+# DEBUG_START_DESTINATION=main
+
+# Connects debug builds to the Firebase Emulator Suite (scripts/run-emulators.sh)
+# instead of a real Firebase project. Not a secret — just a local dev toggle.
+# Has no effect on release builds, which always disable emulator mode
+# regardless of this value (see app/build.gradle.kts / FIREBASE_SETUP.md).
+# LOCALBUZZ_USE_FIREBASE_EMULATORS=true
