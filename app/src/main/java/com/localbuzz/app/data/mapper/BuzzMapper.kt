@@ -1,11 +1,14 @@
 package com.localbuzz.app.data.mapper
 
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.localbuzz.app.data.dto.BuzzChannelDto
 import com.localbuzz.app.data.dto.BuzzMessageDto
 import com.localbuzz.app.domain.model.BuzzChannel
 import com.localbuzz.app.domain.model.BuzzChannelStatus
 import com.localbuzz.app.domain.model.BuzzMessage
+import com.localbuzz.app.domain.model.BuzzReaction
+import com.localbuzz.app.domain.model.BuzzReactionEmoji
 import com.localbuzz.app.domain.model.ModerationStatus
 
 fun BuzzChannelDto.toDomain(): BuzzChannel = BuzzChannel(
@@ -83,4 +86,25 @@ fun buzzMessageSoftDeleteMap(): Map<String, Any?> = mapOf(
     "text" to null,
     "imageUrl" to null,
     "deletedAt" to FieldValue.serverTimestamp(),
+)
+
+/**
+ * `buzzChannels/{channelId}/messages/{messageId}/reactions/{uid}`
+ * (BUZZ.md §2) — [DocumentSnapshot.getId] is the reacting user's uid by
+ * construction (`setReaction`/`removeReaction` always target
+ * `.document(uid)`), so it's read directly rather than trusting a stored
+ * `uid` field that could in theory drift from the document's real owner.
+ */
+fun DocumentSnapshot.toBuzzReactionOrNull(): BuzzReaction? {
+    val emoji = BuzzReactionEmoji.fromEmoji(getString("emoji")) ?: return null
+    return BuzzReaction(
+        uid = id,
+        emoji = emoji,
+        createdAt = getTimestamp("createdAt")?.toInstant(),
+    )
+}
+
+fun buzzReactionCreateMap(emoji: BuzzReactionEmoji): Map<String, Any?> = mapOf(
+    "emoji" to emoji.emoji,
+    "createdAt" to FieldValue.serverTimestamp(),
 )

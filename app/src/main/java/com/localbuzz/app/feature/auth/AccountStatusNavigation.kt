@@ -5,7 +5,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import com.localbuzz.app.core.navigation.AccountStatusRoute
 import com.localbuzz.app.core.navigation.DeletionPendingRoute
-import com.localbuzz.app.core.navigation.SplashRoute
+import com.localbuzz.app.core.navigation.navigateToSplashAndResolve
 
 /**
  * Both routes render the same [AccountStatusScreen]/[AccountStatusViewModel]
@@ -16,17 +16,9 @@ import com.localbuzz.app.core.navigation.SplashRoute
  */
 fun NavGraphBuilder.accountStatusScreens(navController: NavHostController) {
     composable<AccountStatusRoute> {
-        AccountStatusRoute(
-            onSignedOut = {
-                navController.navigate(SplashRoute) { popUpTo(0) { inclusive = true } }
-            },
-        )
+        AccountStatusRoute(onSignedOut = { navController.navigateToSplashAndResolve() })
     }
     composable<DeletionPendingRoute> {
-        AccountStatusRoute(
-            onSignedOut = {
-                navController.navigate(SplashRoute) { popUpTo(0) { inclusive = true } }
-            },
-        )
+        AccountStatusRoute(onSignedOut = { navController.navigateToSplashAndResolve() })
     }
 }

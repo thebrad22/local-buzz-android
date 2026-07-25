@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -25,21 +25,25 @@ import com.localbuzz.app.core.designsystem.component.LocalBuzzTopBar
 import com.localbuzz.app.core.designsystem.component.PrimaryButton
 import com.localbuzz.app.core.designsystem.theme.LocalBuzzDimens
 import com.localbuzz.app.core.designsystem.theme.LocalBuzzTheme
+import com.localbuzz.app.domain.validation.AuthValidation
 
 @Composable
 fun CreateAccountRoute(
     onNavigateBack: () -> Unit,
     onNavigateToSignIn: () -> Unit,
-    onNavigateToVerifyEmail: () -> Unit,
+    onRegistered: () -> Unit,
     viewModel: CreateAccountViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(uiState.infoMessage) {
-        uiState.infoMessage?.let { message ->
+    LaunchedEffect(uiState.didRegister) {
+        if (uiState.didRegister) onRegistered()
+    }
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { message ->
             snackbarHostState.showSnackbar(message)
-            viewModel.onAction(CreateAccountUiAction.InfoMessageShown)
+            viewModel.onAction(CreateAccountUiAction.ErrorMessageShown)
         }
     }
 
@@ -49,7 +53,6 @@ fun CreateAccountRoute(
         onAction = viewModel::onAction,
         onNavigateBack = onNavigateBack,
         onNavigateToSignIn = onNavigateToSignIn,
-        onNavigateToVerifyEmail = onNavigateToVerifyEmail,
     )
 }
 
@@ -60,7 +63,6 @@ private fun CreateAccountScreen(
     onAction: (CreateAccountUiAction) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToSignIn: () -> Unit,
-    onNavigateToVerifyEmail: () -> Unit,
 ) {
     Scaffold(
         topBar = { LocalBuzzTopBar(title = "Create account", onNavigateBack = onNavigateBack) },
@@ -73,23 +75,26 @@ private fun CreateAccountScreen(
                 .padding(LocalBuzzDimens.space16),
             verticalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space16),
         ) {
-            Text(
-                text = "Authentication wiring (Firebase Auth) will be added in a later chunk. " +
-                    "This screen is a visual placeholder today.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            LocalBuzzTextField(
+                value = uiState.displayName,
+                onValueChange = { onAction(CreateAccountUiAction.DisplayNameChanged(it)) },
+                label = "Display name",
+                enabled = !uiState.isSubmitting,
             )
             LocalBuzzTextField(
                 value = uiState.email,
                 onValueChange = { onAction(CreateAccountUiAction.EmailChanged(it)) },
                 label = "Email",
                 keyboardType = KeyboardType.Email,
+                enabled = !uiState.isSubmitting,
             )
             LocalBuzzTextField(
                 value = uiState.password,
                 onValueChange = { onAction(CreateAccountUiAction.PasswordChanged(it)) },
                 label = "Password",
                 isPassword = true,
+                supportingText = "At least ${AuthValidation.MIN_PASSWORD_LENGTH} characters",
+                enabled = !uiState.isSubmitting,
             )
             LocalBuzzTextField(
                 value = uiState.confirmPassword,
@@ -97,16 +102,23 @@ private fun CreateAccountScreen(
                 label = "Confirm password",
                 isPassword = true,
                 errorText = if (!uiState.passwordsMatch) "Passwords don't match" else null,
+                enabled = !uiState.isSubmitting,
             )
             PrimaryButton(
                 text = "Create account",
-                onClick = {
-                    onAction(CreateAccountUiAction.Submit)
-                    onNavigateToVerifyEmail()
-                },
+                onClick = { onAction(CreateAccountUiAction.Submit) },
                 isLoading = uiState.isSubmitting,
-                enabled = uiState.passwordsMatch,
+                enabled = uiState.canSubmit && uiState.passwordsMatch,
                 modifier = Modifier.testTag("createAccountSubmit"),
+            )
+            HorizontalDivider()
+            GoogleSignInButton(
+                onStarted = { onAction(CreateAccountUiAction.GoogleSignInStarted) },
+                onSucceeded = { onAction(CreateAccountUiAction.GoogleSignInSucceeded(it)) },
+                onCancelled = { onAction(CreateAccountUiAction.GoogleSignInCancelled) },
+                onUnavailable = { onAction(CreateAccountUiAction.GoogleSignInUnavailable) },
+                onFailed = { onAction(CreateAccountUiAction.GoogleSignInFailed(it)) },
+                enabled = !uiState.isSubmitting && !uiState.isGoogleSignInInProgress,
             )
             TextButton(onClick = onNavigateToSignIn) {
                 Text("Already have an account? Sign in")
@@ -125,7 +137,6 @@ private fun CreateAccountScreenPreview() {
             onAction = {},
             onNavigateBack = {},
             onNavigateToSignIn = {},
-            onNavigateToVerifyEmail = {},
         )
     }
 }

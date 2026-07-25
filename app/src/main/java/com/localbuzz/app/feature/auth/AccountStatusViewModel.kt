@@ -2,6 +2,7 @@ package com.localbuzz.app.feature.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.localbuzz.app.core.auth.SessionCoordinator
 import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.repository.AuthRepository
 import com.localbuzz.app.domain.repository.UserRepository
@@ -23,6 +24,7 @@ import javax.inject.Inject
 class AccountStatusViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
+    private val sessionCoordinator: SessionCoordinator,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AccountStatusUiState())
@@ -57,7 +59,7 @@ class AccountStatusViewModel @Inject constructor(
 
     private fun signOut() {
         viewModelScope.launch {
-            authRepository.signOut()
+            sessionCoordinator.signOut()
             _uiState.update { it.copy(didSignOut = true) }
         }
     }

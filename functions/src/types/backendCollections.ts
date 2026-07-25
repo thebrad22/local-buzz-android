@@ -46,13 +46,37 @@ export interface ModerationQueueItemDoc {
   updatedAt: Timestamp;
 }
 
-/** `analyticsDaily/{documentId}` — admin read (business-owner read arrives later), server-only write. */
+/**
+ * `analyticsDaily/{entityType}_{entityId}_{yyyyMMdd}` — admin read
+ * (business-owner read arrives later), server-only write. Written
+ * exclusively by `recordEngagement` (`ENGAGEMENT_ANALYTICS.md`) — every
+ * counter is a per-UTC-day aggregate, never a per-event log (no UID lists,
+ * no raw event stream). Chunk 6 redefined this from Chunk 3's placeholder
+ * `{businessId, date, views, saves, clicksToDirections}` shape to the full
+ * per-entity-type field list below — safe since nothing had ever written to
+ * this collection yet (`recordEngagement` is its first producer).
+ */
 export interface AnalyticsDailyDoc {
-  businessId: string;
-  date: string; // ISO local date (yyyy-MM-dd)
-  views: number;
+  entityType: "event" | "special" | "business";
+  entityId: string;
+  /** Present for events/specials (their owning business); equals
+   * `entityId` for a business's own aggregate. */
+  businessId: string | null;
+  date: string; // ISO local date (yyyy-MM-dd), UTC calendar day
+  detailViews: number;
   saves: number;
-  clicksToDirections: number;
+  unsaves: number;
+  shares: number;
+  directions: number;
+  calendarOpens: number;
+  ticketOpens: number;
+  sourceOpens: number;
+  offerOpens: number;
+  couponCopies: number;
+  phoneOpens: number;
+  websiteOpens: number;
+  socialOpens: number;
+  reports: number;
   updatedAt: Timestamp;
 }
 

@@ -30,12 +30,12 @@ const validAccountCreate = {
 };
 
 describe("users/{uid}", () => {
-  // Chunk 4: account creation moved to the trusted `provisionUserProfile`
-  // callable (Admin SDK) — clients can no longer create this document
-  // themselves under any payload, valid-looking or not. See SECURITY.md.
-  it("user cannot create their own account document, even with an otherwise-valid payload", async () => {
+  // Self-service create — see SECURITY.md §1.1 for why this project creates
+  // the account document client-side (Spark plan, no Cloud Functions)
+  // instead of through a trusted callable.
+  it("user creates their own account document with a valid payload", async () => {
     const db = testEnv.authenticatedContext("user-1").firestore();
-    await assertFails(db.collection("users").doc("user-1").set(validAccountCreate));
+    await assertSucceeds(db.collection("users").doc("user-1").set(validAccountCreate));
   });
 
   it("user cannot create an account document for another uid", async () => {
@@ -47,6 +47,34 @@ describe("users/{uid}", () => {
     const db = testEnv.authenticatedContext("user-1").firestore();
     await assertFails(
       db.collection("users").doc("user-1").set({ ...validAccountCreate, roles: ["user", "admin"] }),
+    );
+  });
+
+  it("user cannot set accountStatus other than active on create", async () => {
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertFails(
+      db.collection("users").doc("user-1").set({ ...validAccountCreate, accountStatus: "suspended" }),
+    );
+  });
+
+  it("user cannot set onboardingComplete true on create", async () => {
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertFails(
+      db.collection("users").doc("user-1").set({ ...validAccountCreate, onboardingComplete: true }),
+    );
+  });
+
+  it("user cannot set isBusinessOwner true on create", async () => {
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertFails(
+      db.collection("users").doc("user-1").set({ ...validAccountCreate, isBusinessOwner: true }),
+    );
+  });
+
+  it("user creates their own account document with a null displayName", async () => {
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertSucceeds(
+      db.collection("users").doc("user-1").set({ ...validAccountCreate, displayName: null }),
     );
   });
 

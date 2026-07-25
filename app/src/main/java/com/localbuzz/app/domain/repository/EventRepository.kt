@@ -2,14 +2,46 @@ package com.localbuzz.app.domain.repository
 
 import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.model.Address
+import com.localbuzz.app.domain.model.CachedValue
 import com.localbuzz.app.domain.model.Cost
 import com.localbuzz.app.domain.model.Event
 import com.localbuzz.app.domain.model.EventCategory
 import com.localbuzz.app.domain.model.GeoLocation
+import com.localbuzz.app.domain.model.NearbyMatch
+import com.localbuzz.app.domain.model.NearbyQueryDefaults
+import com.localbuzz.app.domain.model.NearbyQueryPage
+import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
 interface EventRepository {
     suspend fun getEvent(eventId: String): DomainResult<Event>
+
+    /** Real-time single-document observation — used by the Event detail
+     * screen so a status change (e.g. an owner cancelling the event while
+     * it's open) is reflected live, unlike [getEvent]'s one-shot fetch.
+     * [CachedValue.isFromCache] drives the "Showing saved information"
+     * offline label. */
+    fun observeEvent(eventId: String): Flow<DomainResult<CachedValue<Event>>>
+
+    /**
+     * Up to [limit] other published, upcoming events in the same [category]
+     * within [radiusMiles] of [centerLatitude]/[centerLongitude], nearest
+     * first, excluding [eventId] itself. Used by Event detail's "Similar
+     * Events" section — a best-effort discovery aid, never Gemini-ranked.
+     */
+    suspend fun getSimilarEvents(
+        eventId: String,
+        category: EventCategory,
+        centerLatitude: Double,
+        centerLongitude: Double,
+        radiusMiles: Double,
+        limit: Int = 5,
+    ): DomainResult<List<NearbyMatch<Event>>>
+
+    /** Published events owned by [businessId], soonest-starting first —
+     * Business detail's "Active Events" tab and Event detail's "View
+     * Business" content list both use this. */
+    suspend fun getPublishedEventsForBusiness(businessId: String, limit: Int = 10): DomainResult<List<Event>>
 
     suspend fun createEvent(
         ownerUid: String,
@@ -40,10 +72,19 @@ interface EventRepository {
     suspend fun publishEvent(eventId: String): DomainResult<Unit>
     suspend fun cancelEvent(eventId: String): DomainResult<Unit>
 
-    /** Published, non-removed events within [radiusMiles] of the given center, nearest first. */
+    /**
+     * Published events within [radiusMiles] of the given center, nearest
+     * first, each paired with its exact distance. [category] is an optional
+     * server-side equality filter (Home's category chips); [limit] bounds
+     * the per-geohash-cell fetch — see `GeoQueryExecutor`'s pagination-
+     * strategy doc comment and `HOME_FEED.md`. Never fetches an entire
+     * collection.
+     */
     suspend fun queryPublishedEventsNear(
         centerLatitude: Double,
         centerLongitude: Double,
         radiusMiles: Double,
-    ): DomainResult<List<Event>>
+        category: EventCategory? = null,
+        limit: Int = NearbyQueryDefaults.DEFAULT_LIMIT,
+    ): DomainResult<NearbyQueryPage<Event>>
 }

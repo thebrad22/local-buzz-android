@@ -8,6 +8,7 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.storage.StorageException
 import com.localbuzz.app.domain.error.DomainError
 import com.localbuzz.app.domain.error.DomainResult
 import kotlinx.coroutines.CancellationException
@@ -22,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 fun Throwable.toDomainError(): DomainError = when (this) {
     is FirebaseFirestoreException -> code.toDomainError()
     is FirebaseFunctionsException -> code.toDomainError()
+    is StorageException -> errorCode.toStorageDomainError()
     // Order matters: FirebaseAuthWeakPasswordException and
     // FirebaseAuthUserCollisionException both extend
     // FirebaseAuthInvalidCredentialsException, so the more specific
@@ -70,6 +72,16 @@ private fun FirebaseFunctionsException.Code.toDomainError(): DomainError = when 
     -> DomainError.Unknown(name)
 }
 
+private fun Int.toStorageDomainError(): DomainError = when (this) {
+    StorageException.ERROR_NOT_AUTHENTICATED -> DomainError.NotAuthenticated
+    StorageException.ERROR_NOT_AUTHORIZED -> DomainError.PermissionDenied
+    StorageException.ERROR_OBJECT_NOT_FOUND -> DomainError.NotFound
+    StorageException.ERROR_QUOTA_EXCEEDED -> DomainError.QuotaExceeded
+    StorageException.ERROR_RETRY_LIMIT_EXCEEDED -> DomainError.Network
+    StorageException.ERROR_CANCELED -> DomainError.Cancelled
+    else -> DomainError.Unknown("storage error $this")
+}
+
 private fun FirebaseFirestoreException.Code.toDomainError(): DomainError = when (this) {
     FirebaseFirestoreException.Code.UNAUTHENTICATED -> DomainError.NotAuthenticated
     FirebaseFirestoreException.Code.PERMISSION_DENIED -> DomainError.PermissionDenied
@@ -112,3 +124,7 @@ suspend fun <T> runCatchingFirestore(block: suspend () -> T): DomainResult<T> = 
  * call sites read naturally — the underlying exception-to-[DomainError]
  * logic is identical (single source of truth, see [toDomainError]). */
 suspend fun <T> runCatchingAuth(block: suspend () -> T): DomainResult<T> = runCatchingFirestore(block)
+
+/** Same mapping as [runCatchingFirestore]/[runCatchingAuth], named for
+ * `FirebaseFunctions` callable call sites (`EngagementRepositoryImpl`). */
+suspend fun <T> runCatchingFunctions(block: suspend () -> T): DomainResult<T> = runCatchingFirestore(block)

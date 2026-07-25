@@ -7,33 +7,54 @@ import com.localbuzz.app.core.firebase.FirebaseAvailability
 import com.localbuzz.app.data.datasource.firestore.FirestorePaths
 import com.localbuzz.app.data.datasource.firestore.GeoQueryExecutor
 import com.localbuzz.app.data.datasource.firestore.firestoreCall
+import com.localbuzz.app.data.datasource.firestore.firestoreObserve
+import com.localbuzz.app.data.datasource.firestore.snapshotFlow
 import com.localbuzz.app.data.dto.BusinessDto
 import com.localbuzz.app.data.mapper.businessCreateMap
 import com.localbuzz.app.data.mapper.businessProfileUpdateMap
 import com.localbuzz.app.data.mapper.businessVerificationRequestCreateMap
 import com.localbuzz.app.data.mapper.toDomain
 import com.localbuzz.app.domain.error.DomainResult
+import com.localbuzz.app.domain.error.getOrNull
 import com.localbuzz.app.domain.model.Address
 import com.localbuzz.app.domain.model.Business
 import com.localbuzz.app.domain.model.BusinessStatus
+import com.localbuzz.app.domain.model.CachedValue
 import com.localbuzz.app.domain.model.BusinessVerificationRequestMethod
+import com.localbuzz.app.domain.model.Event
 import com.localbuzz.app.domain.model.GeoLocation
+import com.localbuzz.app.domain.model.NearbyMatch
+import com.localbuzz.app.domain.model.NearbyQueryPage
 import com.localbuzz.app.domain.model.SocialLinks
+import com.localbuzz.app.domain.model.Special
 import com.localbuzz.app.domain.repository.BusinessRepository
+import com.localbuzz.app.domain.repository.EventRepository
+import com.localbuzz.app.domain.repository.SpecialRepository
 import dagger.Lazy
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import java.time.Instant
 import javax.inject.Inject
 
 class BusinessRepositoryImpl @Inject constructor(
     private val firebaseAvailability: FirebaseAvailability,
     private val firestoreLazy: Lazy<FirebaseFirestore>,
     private val dispatcherProvider: DispatcherProvider,
+    private val eventRepository: EventRepository,
+    private val specialRepository: SpecialRepository,
 ) : BusinessRepository {
 
     override suspend fun getBusiness(businessId: String): DomainResult<Business> =
         firestoreCall(firebaseAvailability, dispatcherProvider) {
             val snapshot = firestoreLazy.get().document(FirestorePaths.businessDoc(businessId)).get().await()
             snapshot.toObject(BusinessDto::class.java)!!.toDomain()
+        }
+
+    override fun observeBusiness(businessId: String): Flow<DomainResult<CachedValue<Business>>> =
+        firestoreObserve(firebaseAvailability) {
+            firestoreLazy.get().document(FirestorePaths.businessDoc(businessId)).snapshotFlow()
+                .map { snapshot -> CachedValue(snapshot.toObject(BusinessDto::class.java)!!.toDomain(), snapshot.metadata.isFromCache) }
         }
 
     override suspend fun createBusiness(
@@ -84,11 +105,19 @@ class BusinessRepositoryImpl @Inject constructor(
         centerLatitude: Double,
         centerLongitude: Double,
         radiusMiles: Double,
-    ): DomainResult<List<Business>> = firestoreCall(firebaseAvailability, dispatcherProvider) {
+        category: String?,
+        limit: Int,
+    ): DomainResult<NearbyQueryPage<Business>> = firestoreCall(firebaseAvailability, dispatcherProvider) {
         val collection = firestoreLazy.get().collection(FirestorePaths.BUSINESSES)
-        val applyFilters: (Query) -> Query = { query -> query.whereEqualTo("status", BusinessStatus.ACTIVE.value) }
-        val documents = GeoQueryExecutor.queryWithinRadius(collection, applyFilters, centerLatitude, centerLongitude, radiusMiles)
-        documents.mapNotNull { it.toObject(BusinessDto::class.java)?.toDomain() }
+        val applyFilters: (Query) -> Query = { query ->
+            val statusFiltered = query.whereEqualTo("status", BusinessStatus.ACTIVE.value)
+            if (category != null) statusFiltered.whereEqualTo("category", category) else statusFiltered
+        }
+        val page = GeoQueryExecutor.queryWithinRadius(collection, applyFilters, centerLatitude, centerLongitude, radiusMiles, limit)
+        val matches = page.matches.mapNotNull { match ->
+            match.document.toObject(BusinessDto::class.java)?.toDomain()?.let { NearbyMatch(it, match.distanceMiles) }
+        }
+        NearbyQueryPage(matches, page.isFromCache)
     }
 
     override suspend fun submitVerificationRequest(
@@ -107,4 +136,18 @@ class BusinessRepositoryImpl @Inject constructor(
         reference.set(map).await()
         reference.id
     }
+
+    override suspend fun getActiveEventsForBusiness(businessId: String, limit: Int): DomainResult<List<Event>> =
+        firestoreCall(firebaseAvailability, dispatcherProvider) {
+            val now = Instant.now()
+            val published = eventRepository.getPublishedEventsForBusiness(businessId, limit).getOrNull().orEmpty()
+            published.filter { it.endAt?.isAfter(now) ?: it.startAt.isAfter(now) }
+        }
+
+    override suspend fun getActiveSpecialsForBusiness(businessId: String, limit: Int): DomainResult<List<Special>> =
+        firestoreCall(firebaseAvailability, dispatcherProvider) {
+            val now = Instant.now()
+            val published = specialRepository.getPublishedSpecialsForBusiness(businessId, limit).getOrNull().orEmpty()
+            published.filter { it.expiresAt.isAfter(now) }
+        }
 }

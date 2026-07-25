@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Subscription (RevenueCat paywall)-specific strings, kept in a dedicated
+  file per this chunk's file ownership (feature/subscription's
+  INTEGRATION_REQUIREMENTS.md) rather than the shared values/strings.xml.
+  Mirrors strings_business.xml's "screen titles, state messages, and primary
+  calls-to-action are externalized; per-package dynamic content (prices,
+  trial text) is never a string resource" convention.
+-->
+<resources>
+    <string name="subscription_title">LocalBuzz Pro</string>
+    <string name="subscription_headline">Everything you need to be a local insider</string>
+
+    <string name="subscription_benefit_buzz">The Buzz — post and join the conversation</string>
+    <string name="subscription_benefit_ad_free">Ad-free experience</string>
+    <string name="subscription_benefit_gemini_discovery">Higher Gemini discovery limits</string>
+    <string name="subscription_benefit_gemini_optimization">Higher Gemini optimization limits</string>
+    <string name="subscription_benefit_explore_filters">Premium Explore filters</string>
+    <string name="subscription_benefit_supporter_badge">Supporter badge</string>
+
+    <string name="subscription_subscribe_action">Subscribe</string>
+    <string name="subscription_restore_action">Restore purchases</string>
+    <string name="subscription_manage_action">Manage subscription</string>
+    <string name="subscription_terms_action">Terms</string>
+    <string name="subscription_privacy_action">Privacy</string>
+    <string name="subscription_retry_action">Try again</string>
+
+    <string name="subscription_recurring_disclosure">Subscriptions renew automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel any time in Google Play &gt; Subscriptions.</string>
+
+    <string name="subscription_loading_message">Loading LocalBuzz Pro…</string>
+    <string name="subscription_not_configured_title">Billing isn\'t configured for this build</string>
+    <string name="subscription_not_configured_message">No RevenueCat public key is set in local.properties. This is expected for local development builds — see REVENUECAT_ANDROID.md.</string>
+    <string name="subscription_offerings_error_title">We couldn\'t load subscription options</string>
+
+    <string name="subscription_current_subscriber_title">You\'re a LocalBuzz Pro subscriber</string>
+    <string name="subscription_billing_issue_title">There\'s a problem with your payment method</string>
+    <string name="subscription_billing_issue_message">Your Pro access continues for now, but please update your payment method to avoid losing it.</string>
+
+    <string name="subscription_offline_message">Offline — showing the last known status from %1$s</string>
+    <string name="subscription_refreshing_message">Refreshing…</string>
+
+    <string name="subscription_restore_success">Your purchases were restored.</string>
+    <string name="subscription_restore_none_found">No purchases found for this Google account. If you subscribed with a different account, sign in with that account and try again.</string>
+    <string name="subscription_restore_failed">Restore failed: %1$s</string>
+
+    <string name="subscription_purchase_cancelled">Purchase cancelled.</string>
+    <string name="subscription_purchase_pending">Your purchase is pending — this can happen with some payment methods. We\'ll unlock Pro as soon as it\'s confirmed.</string>
+    <string name="subscription_purchase_failed">Purchase failed: %1$s</string>
+</resources>

@@ -5,3 +5,4 @@
  */
 export { healthCheck } from "./functions/healthCheck";
 export { provisionUserProfile } from "./functions/provisionUserProfile";
+export { recordEngagement } from "./functions/analytics/recordEngagement";

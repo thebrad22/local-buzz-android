@@ -76,6 +76,39 @@ function encodeGeohash(latitude, longitude, precision = 9) {
 const DENVER = { latitude: 39.7392, longitude: -104.9903 };
 const DENVER_GEOHASH = encodeGeohash(DENVER.latitude, DENVER.longitude);
 
+// A spread of offsets from DENVER so Chunk 5's radius/geohash-bound queries
+// (Home discovery feed) have real variety to exercise, roughly:
+//   NEAR ~0.5mi, CLOSE ~1.4mi, MODERATE ~2.9mi, FARTHER ~5mi, EDGE ~11mi,
+//   OUTSIDE_RADIUS ~150mi (clearly beyond any Home search-radius preset).
+function offsetPoint(latDegOffset, lonDegOffset) {
+  return { latitude: DENVER.latitude + latDegOffset, longitude: DENVER.longitude + lonDegOffset };
+}
+const NEAR = offsetPoint(0.005, 0.005);
+const CLOSE = offsetPoint(0.02, 0.0);
+const MODERATE = offsetPoint(0.03, -0.03);
+const FARTHER = offsetPoint(0.07, 0.02);
+const EDGE = offsetPoint(0.15, -0.1);
+const OUTSIDE_RADIUS = offsetPoint(1.6, 1.6);
+
+function hoursFromNow(now, hours) {
+  return admin.firestore.Timestamp.fromMillis(now.toMillis() + hours * 60 * 60 * 1000);
+}
+function daysFromNow(now, days) {
+  return hoursFromNow(now, days * 24);
+}
+/** The upcoming (or current, if today already is one) Saturday at 8pm UTC —
+ * an approximate "definitely this weekend" instant for seed data; the real
+ * weekend-boundary algorithm (`HomeDateRanges.kt`) is unit-tested
+ * separately and doesn't need to be replicated exactly here. */
+function nextWeekendTimestamp(now) {
+  const date = now.toDate();
+  const day = date.getUTCDay(); // 0 Sun .. 6 Sat
+  const daysUntilSaturday = (6 - day + 7) % 7;
+  const saturday = new Date(date.getTime() + daysUntilSaturday * 24 * 60 * 60 * 1000);
+  saturday.setUTCHours(20, 0, 0, 0);
+  return admin.firestore.Timestamp.fromDate(saturday);
+}
+
 async function seedUsersAndProfiles(firestore, GeoPoint, Timestamp) {
   const now = Timestamp.now();
 
@@ -163,135 +196,553 @@ async function seedUsersAndProfiles(firestore, GeoPoint, Timestamp) {
 async function seedBusinesses(firestore, GeoPoint, Timestamp) {
   const now = Timestamp.now();
 
-  await firestore.collection("businesses").doc("sample-business-verified-1").set({
-    schemaVersion: 1,
-    ownerUid: "sample-user-1",
-    managerUids: [],
-    name: "Sample Corner Cafe (Demo)",
-    normalizedName: "sample corner cafe (demo)",
-    slug: "sample-corner-cafe-demo",
-    category: "food",
-    description: "Emulator-only sample business — not a real cafe.",
-    email: "hello@samplecornercafe.example",
-    phone: null,
-    websiteUrl: null,
-    socialLinks: {},
-    address: { line1: "123 Sample St", line2: null, city: "Denver", state: "CO", postalCode: "80202", country: "US" },
-    geo: new GeoPoint(DENVER.latitude, DENVER.longitude),
-    geohash: DENVER_GEOHASH,
-    city: "Denver",
-    state: "CO",
-    country: "US",
-    timezone: "America/Denver",
-    hours: null,
-    logoUrl: null,
-    coverImageUrl: null,
-    verificationStatus: "verified",
-    verificationMethod: "manual",
-    status: "active",
-    profileCompleteness: 80,
-    createdAt: now,
-    updatedAt: now,
-    publishedAt: now,
-  });
+  const businesses = [
+    {
+      id: "sample-business-verified-1",
+      name: "Sample Corner Cafe (Demo)",
+      category: "food",
+      point: DENVER,
+      status: "active",
+      verificationStatus: "verified",
+      verificationMethod: "manual",
+      profileCompleteness: 80,
+      createdDaysAgo: 10, // recent -> "New on LocalBuzz"
+      phone: "+13035551000",
+      websiteUrl: "https://samplecornercafe.example",
+    },
+    {
+      id: "sample-business-unverified-1",
+      name: "Sample New Bakery (Demo, Unverified)",
+      category: "food",
+      point: CLOSE,
+      status: "draft",
+      verificationStatus: "unverified",
+      verificationMethod: null,
+      profileCompleteness: 30,
+      createdDaysAgo: 5,
+      phone: null,
+      websiteUrl: null,
+    },
+    {
+      id: "sample-business-verified-2",
+      name: "Sample Live Music Lounge (Demo)",
+      category: "live_music",
+      point: MODERATE,
+      status: "active",
+      verificationStatus: "verified",
+      verificationMethod: "domain_email",
+      profileCompleteness: 90,
+      createdDaysAgo: 200, // old -> not "New on LocalBuzz"
+      phone: "+13035552000",
+      websiteUrl: "https://samplelivemusiclounge.example",
+    },
+    {
+      id: "sample-business-verified-3",
+      name: "Sample Community Market (Demo)",
+      category: "community",
+      point: FARTHER,
+      status: "active",
+      verificationStatus: "verified",
+      verificationMethod: "manual",
+      profileCompleteness: 70,
+      createdDaysAgo: 45,
+      phone: null,
+      websiteUrl: "https://samplecommunitymarket.example",
+    },
+    {
+      id: "sample-business-suspended-1",
+      name: "Sample Suspended Business (Demo)",
+      category: "food",
+      point: NEAR,
+      status: "suspended",
+      verificationStatus: "verified",
+      verificationMethod: "manual",
+      profileCompleteness: 60,
+      createdDaysAgo: 100,
+      phone: null,
+      websiteUrl: null,
+    },
+    {
+      id: "sample-business-inactive-1",
+      name: "Sample Inactive Business (Demo)",
+      category: "outdoors",
+      point: EDGE,
+      status: "inactive",
+      verificationStatus: "unverified",
+      verificationMethod: null,
+      profileCompleteness: 40,
+      createdDaysAgo: 300,
+      phone: null,
+      websiteUrl: null,
+    },
+    {
+      id: "sample-business-far-1",
+      name: "Sample Distant City Business (Demo)",
+      category: "food",
+      point: OUTSIDE_RADIUS,
+      status: "active",
+      verificationStatus: "verified",
+      verificationMethod: "manual",
+      profileCompleteness: 85,
+      createdDaysAgo: 2, // recent, but should never show up in a Denver-radius query
+      phone: null,
+      websiteUrl: null,
+    },
+  ];
 
-  const unverifiedLat = DENVER.latitude + 0.01;
-  const unverifiedLon = DENVER.longitude + 0.01;
-  await firestore.collection("businesses").doc("sample-business-unverified-1").set({
-    schemaVersion: 1,
-    ownerUid: "sample-user-1",
-    managerUids: [],
-    name: "Sample New Bakery (Demo, Unverified)",
-    normalizedName: "sample new bakery (demo, unverified)",
-    slug: "sample-new-bakery-demo",
-    category: "food",
-    description: "Emulator-only sample business awaiting verification.",
-    email: null,
-    phone: null,
-    websiteUrl: null,
-    socialLinks: {},
-    address: null,
-    geo: new GeoPoint(unverifiedLat, unverifiedLon),
-    geohash: encodeGeohash(unverifiedLat, unverifiedLon),
-    city: "Denver",
-    state: "CO",
-    country: "US",
+  // Weekly hours for sample-business-verified-1 (Cafe) -- ordinary daytime
+  // hours, Sunday closed -- exercises the normal open/closed calculation.
+  const cafeHours = {
     timezone: "America/Denver",
-    hours: null,
-    logoUrl: null,
-    coverImageUrl: null,
-    verificationStatus: "unverified",
-    verificationMethod: null,
-    status: "draft",
-    profileCompleteness: 30,
-    createdAt: now,
-    updatedAt: now,
-    publishedAt: null,
-  });
+    weekly: {
+      monday: { closed: false, intervals: [{ opensAt: "07:00", closesAt: "18:00" }] },
+      tuesday: { closed: false, intervals: [{ opensAt: "07:00", closesAt: "18:00" }] },
+      wednesday: { closed: false, intervals: [{ opensAt: "07:00", closesAt: "18:00" }] },
+      thursday: { closed: false, intervals: [{ opensAt: "07:00", closesAt: "18:00" }] },
+      friday: { closed: false, intervals: [{ opensAt: "07:00", closesAt: "20:00" }] },
+      saturday: { closed: false, intervals: [{ opensAt: "08:00", closesAt: "20:00" }] },
+      sunday: { closed: true, intervals: [] },
+    },
+    specialHours: [],
+  };
+  // Weekly hours for sample-business-verified-2 (Live Music Lounge) --
+  // includes a genuine overnight interval (Fri/Sat close after midnight) so
+  // `BusinessHoursCalculator`/`BusinessOpenStatusFormatter`'s overnight-
+  // interval handling has real seed data to exercise, not just unit tests.
+  const loungeHours = {
+    timezone: "America/Denver",
+    weekly: {
+      monday: { closed: true, intervals: [] },
+      tuesday: { closed: true, intervals: [] },
+      wednesday: { closed: false, intervals: [{ opensAt: "17:00", closesAt: "23:00" }] },
+      thursday: { closed: false, intervals: [{ opensAt: "17:00", closesAt: "23:00" }] },
+      friday: { closed: false, intervals: [{ opensAt: "17:00", closesAt: "02:00" }] },
+      saturday: { closed: false, intervals: [{ opensAt: "17:00", closesAt: "02:00" }] },
+      sunday: { closed: false, intervals: [{ opensAt: "16:00", closesAt: "22:00" }] },
+    },
+    specialHours: [],
+  };
+  const businessHoursById = {
+    "sample-business-verified-1": cafeHours,
+    "sample-business-verified-2": loungeHours,
+    // Every other sample business intentionally keeps hours: null -- exercises
+    // "Hours unavailable" (`sample-business-verified-3`, unverified/suspended/
+    // inactive/far businesses never assumed closed just because hours are missing).
+  };
+
+  for (const business of businesses) {
+    const createdAt = daysFromNow(now, -business.createdDaysAgo);
+    await firestore.collection("businesses").doc(business.id).set({
+      schemaVersion: 1,
+      ownerUid: "sample-user-1",
+      managerUids: [],
+      name: business.name,
+      normalizedName: business.name.toLowerCase(),
+      slug: business.id,
+      category: business.category,
+      description: "Emulator-only sample business — not a real business.",
+      email: null,
+      phone: business.phone,
+      websiteUrl: business.websiteUrl,
+      socialLinks: {},
+      address: {
+        line1: "123 Sample St", line2: null, city: "Denver", state: "CO", postalCode: "80202", country: "US",
+      },
+      geo: new GeoPoint(business.point.latitude, business.point.longitude),
+      geohash: encodeGeohash(business.point.latitude, business.point.longitude),
+      city: "Denver",
+      state: "CO",
+      country: "US",
+      timezone: "America/Denver",
+      hours: businessHoursById[business.id] ?? null,
+      logoUrl: null,
+      coverImageUrl: null,
+      verificationStatus: business.verificationStatus,
+      verificationMethod: business.verificationMethod,
+      status: business.status,
+      profileCompleteness: business.profileCompleteness,
+      createdAt,
+      updatedAt: now,
+      publishedAt: business.status === "active" ? createdAt : null,
+    });
+  }
 }
 
 async function seedEvents(firestore, GeoPoint, Timestamp) {
   const now = Timestamp.now();
+  const weekend = nextWeekendTimestamp(now);
+
   const events = [
-    { id: "sample-event-1", title: "Sample Food Truck Friday (Demo)", category: "food", hoursFromNow: 24 },
-    { id: "sample-event-2", title: "Sample Live Jazz Night (Demo)", category: "live_music", hoursFromNow: 48 },
-    { id: "sample-event-3", title: "Sample Farmers Market (Demo)", category: "community", hoursFromNow: 72 },
+    // Today, close, published -- exercises the "Happening Today" section.
+    {
+      id: "sample-event-today-food",
+      title: "Sample Food Truck Friday (Demo)",
+      category: "food",
+      point: NEAR,
+      startAt: hoursFromNow(now, 3),
+      endAt: hoursFromNow(now, 6),
+      status: "published",
+      cost: { type: "free", minAmount: null, maxAmount: null, currency: null, displayLabel: "Free" },
+      sponsored: false,
+      popularityScore: 40,
+    },
+    // This weekend, published -- exercises "This Weekend".
+    {
+      id: "sample-event-weekend-music",
+      title: "Sample Live Jazz Night (Demo)",
+      category: "live_music",
+      point: CLOSE,
+      startAt: weekend,
+      endAt: hoursFromNow(weekend, 3),
+      status: "published",
+      cost: { type: "fixed", minAmount: 15, maxAmount: null, currency: "USD", displayLabel: null },
+      sponsored: false,
+      popularityScore: 60,
+    },
+    {
+      id: "sample-event-weekend-market",
+      title: "Sample Farmers Market (Demo)",
+      category: "community",
+      point: MODERATE,
+      startAt: weekend,
+      endAt: null,
+      status: "published",
+      cost: { type: "free", minAmount: null, maxAmount: null, currency: null, displayLabel: "Free" },
+      sponsored: false,
+      popularityScore: 30,
+    },
+    // Future events across several categories/distances.
+    {
+      id: "sample-event-future-sports",
+      title: "Sample Rec League Kickball (Demo)",
+      category: "sports",
+      point: FARTHER,
+      startAt: daysFromNow(now, 5),
+      endAt: hoursFromNow(daysFromNow(now, 5), 2),
+      status: "published",
+      cost: { type: "fixed", minAmount: 5, maxAmount: null, currency: "USD", displayLabel: null },
+      sponsored: false,
+      popularityScore: 20,
+    },
+    {
+      id: "sample-event-future-family",
+      title: "Sample Family Fun Day (Demo)",
+      category: "family",
+      point: MODERATE,
+      startAt: daysFromNow(now, 6),
+      endAt: null,
+      status: "published",
+      cost: { type: "free", minAmount: null, maxAmount: null, currency: null, displayLabel: "Free" },
+      sponsored: false,
+      popularityScore: 25,
+    },
+    {
+      id: "sample-event-future-outdoors",
+      title: "Sample Sunrise Hike (Demo)",
+      category: "outdoors",
+      point: EDGE,
+      startAt: daysFromNow(now, 8),
+      endAt: hoursFromNow(daysFromNow(now, 8), 3),
+      status: "published",
+      cost: { type: "free", minAmount: null, maxAmount: null, currency: null, displayLabel: "Free" },
+      sponsored: false,
+      popularityScore: 15,
+    },
+    {
+      id: "sample-event-future-arts",
+      title: "Sample Gallery Opening (Demo)",
+      category: "arts_culture",
+      point: CLOSE,
+      startAt: daysFromNow(now, 10),
+      endAt: null,
+      status: "published",
+      cost: { type: "free", minAmount: null, maxAmount: null, currency: null, displayLabel: "Free" },
+      sponsored: false,
+      popularityScore: 35,
+    },
+    {
+      id: "sample-event-future-nightlife",
+      title: "Sample Rooftop Trivia Night (Demo)",
+      category: "nightlife",
+      point: NEAR,
+      startAt: daysFromNow(now, 2),
+      endAt: hoursFromNow(daysFromNow(now, 2), 2),
+      status: "published",
+      cost: { type: "free", minAmount: null, maxAmount: null, currency: null, displayLabel: "Free" },
+      sponsored: false,
+      popularityScore: 45,
+    },
+    // Sponsored sample content -- exercises sponsored labeling/placement.
+    {
+      id: "sample-event-sponsored",
+      title: "Sample Sponsored Grand Opening (Demo)",
+      category: "food",
+      point: MODERATE,
+      startAt: hoursFromNow(now, 36),
+      endAt: null,
+      status: "published",
+      cost: { type: "free", minAmount: null, maxAmount: null, currency: null, displayLabel: "Free" },
+      sponsored: true,
+      popularityScore: 50,
+    },
+    // Overnight event -- starts before local midnight, ends after (Today-section edge case).
+    {
+      id: "sample-event-overnight",
+      title: "Sample Late Night Dance Party (Demo)",
+      category: "nightlife",
+      point: CLOSE,
+      startAt: hoursFromNow(now, 10),
+      endAt: hoursFromNow(now, 15),
+      status: "published",
+      cost: { type: "range", minAmount: 10, maxAmount: 25, currency: "USD", displayLabel: null },
+      sponsored: false,
+      popularityScore: 55,
+    },
+    // Distant -- must never appear in a Denver-radius query.
+    {
+      id: "sample-event-far-away",
+      title: "Sample Distant City Concert (Demo)",
+      category: "live_music",
+      point: OUTSIDE_RADIUS,
+      startAt: hoursFromNow(now, 24),
+      endAt: null,
+      status: "published",
+      cost: { type: "free", minAmount: null, maxAmount: null, currency: null, displayLabel: "Free" },
+      sponsored: false,
+      popularityScore: 10,
+    },
+    // Non-published statuses -- must never appear in any Home query.
+    {
+      id: "sample-event-expired",
+      title: "Sample Expired Wine Tasting (Demo)",
+      category: "food",
+      point: NEAR,
+      startAt: daysFromNow(now, -10),
+      endAt: daysFromNow(now, -10),
+      status: "expired",
+      cost: { type: "fixed", minAmount: 20, maxAmount: null, currency: "USD", displayLabel: null },
+      sponsored: false,
+      popularityScore: 5,
+    },
+    {
+      id: "sample-event-cancelled",
+      title: "Sample Cancelled Block Party (Demo)",
+      category: "community",
+      point: CLOSE,
+      startAt: hoursFromNow(now, 20),
+      endAt: null,
+      status: "cancelled",
+      cost: { type: "free", minAmount: null, maxAmount: null, currency: null, displayLabel: "Free" },
+      sponsored: false,
+      popularityScore: 5,
+    },
+    {
+      id: "sample-event-draft",
+      title: "Sample Draft Pop-Up (Demo)",
+      category: "community",
+      point: MODERATE,
+      startAt: daysFromNow(now, 3),
+      endAt: null,
+      status: "draft",
+      cost: { type: "unknown", minAmount: null, maxAmount: null, currency: null, displayLabel: null },
+      sponsored: false,
+      popularityScore: 0,
+    },
+    // Externally-discovered, source-backed -- exercises Event detail's
+    // source-disclosure card (Chunk 6): never business-verified, always
+    // shows "Verify event details before traveling or purchasing tickets."
+    {
+      id: "sample-event-source-backed",
+      title: "Sample Downtown Street Fair (Demo)",
+      category: "festival",
+      point: CLOSE,
+      startAt: daysFromNow(now, 4),
+      endAt: hoursFromNow(daysFromNow(now, 4), 6),
+      status: "published",
+      cost: { type: "unknown", minAmount: null, maxAmount: null, currency: null, displayLabel: null },
+      sponsored: false,
+      popularityScore: 25,
+      sourceType: "external",
+      sourceUrl: "https://example.com/sample-source-calendar/street-fair",
+      sourceName: "Sample External Events Calendar (Demo)",
+      sourceConfidence: 0.7,
+      verificationStatus: "source_backed",
+    },
+    // Fixed-price, ticketed, capacity-capped, age-restricted, not
+    // family-friendly -- exercises every optional Event-detail field at once.
+    {
+      id: "sample-event-ticketed",
+      title: "Sample Comedy Night 21+ (Demo)",
+      category: "nightlife",
+      point: NEAR,
+      startAt: daysFromNow(now, 7),
+      endAt: hoursFromNow(daysFromNow(now, 7), 2),
+      status: "published",
+      cost: { type: "fixed", minAmount: 22, maxAmount: null, currency: "USD", displayLabel: null },
+      sponsored: false,
+      popularityScore: 40,
+      ticketUrl: "https://example.com/sample-tickets/comedy-night",
+      capacity: 80,
+      ageRestriction: "21+",
+      familyFriendly: false,
+    },
   ];
 
   for (const event of events) {
-    const startAt = Timestamp.fromMillis(now.toMillis() + event.hoursFromNow * 60 * 60 * 1000);
+    const isExternal = event.sourceType === "external";
     await firestore.collection("events").doc(event.id).set({
       schemaVersion: 1,
       ownerUid: "sample-user-1",
-      businessId: "sample-business-verified-1",
-      organizerName: null,
+      businessId: isExternal ? null : "sample-business-verified-1",
+      organizerName: isExternal ? "Sample Downtown Business Association (Demo)" : null,
       title: event.title,
       normalizedTitle: event.title.toLowerCase(),
       description: "Emulator-only sample event — not a real event.",
       category: event.category,
       imageUrl: null,
-      venueName: "Sample Corner Cafe (Demo)",
+      venueName: isExternal ? "Sample Downtown Plaza (Demo)" : "Sample Corner Cafe (Demo)",
       address: null,
-      geo: new GeoPoint(DENVER.latitude, DENVER.longitude),
-      geohash: DENVER_GEOHASH,
+      geo: new GeoPoint(event.point.latitude, event.point.longitude),
+      geohash: encodeGeohash(event.point.latitude, event.point.longitude),
       city: "Denver",
       state: "CO",
       country: "US",
       timezone: "America/Denver",
-      startAt,
-      endAt: null,
+      startAt: event.startAt,
+      endAt: event.endAt,
       recurrence: null,
-      cost: { type: "free", minAmount: null, maxAmount: null, currency: null, displayLabel: "Free" },
-      ticketUrl: null,
-      familyFriendly: true,
-      ageRestriction: null,
-      capacity: null,
-      sourceType: "business",
-      sourceUrl: null,
-      sourceName: null,
-      sourceRetrievedAt: null,
-      sourceConfidence: null,
-      verificationStatus: "business_verified",
-      status: "published",
-      sponsored: false,
-      popularityScore: 0,
+      cost: event.cost,
+      ticketUrl: event.ticketUrl ?? null,
+      familyFriendly: event.familyFriendly ?? true,
+      ageRestriction: event.ageRestriction ?? null,
+      capacity: event.capacity ?? null,
+      sourceType: event.sourceType ?? "business",
+      sourceUrl: event.sourceUrl ?? null,
+      sourceName: event.sourceName ?? null,
+      sourceRetrievedAt: event.sourceType === "external" ? now : null,
+      sourceConfidence: event.sourceConfidence ?? null,
+      verificationStatus: event.verificationStatus ?? "business_verified",
+      status: event.status,
+      sponsored: event.sponsored,
+      popularityScore: event.popularityScore,
       createdAt: now,
       updatedAt: now,
-      publishedAt: now,
-      cancelledAt: null,
+      publishedAt: event.status === "published" ? now : null,
+      cancelledAt: event.status === "cancelled" ? now : null,
     });
   }
 }
 
 async function seedSpecials(firestore, GeoPoint, Timestamp) {
   const now = Timestamp.now();
+
   const specials = [
-    { id: "sample-special-1", title: "Sample Happy Hour (Demo)", daysUntilExpiry: 7 },
-    { id: "sample-special-2", title: "Sample 20% Off Pastries (Demo)", daysUntilExpiry: 14 },
+    {
+      id: "sample-special-happy-hour",
+      title: "Sample Happy Hour (Demo)",
+      point: NEAR,
+      startsAt: hoursFromNow(now, -2),
+      expiresAt: daysFromNow(now, 5),
+      originalPrice: 12,
+      offerPrice: 8,
+      sponsored: false,
+      popularityScore: 30,
+      status: "published",
+      couponCode: "SAMPLE10",
+      redemptionUrl: "https://example.com/sample-redeem/happy-hour",
+    },
+    // Expires later today -- exercises the "Ends today" urgency label
+    // (`SpecialExpirationFormatter`) without needing a real countdown timer.
+    {
+      id: "sample-special-expiring-today",
+      title: "Sample Expiring Today Taco Deal (Demo)",
+      point: CLOSE,
+      startsAt: hoursFromNow(now, -6),
+      expiresAt: hoursFromNow(now, 4),
+      originalPrice: 9,
+      offerPrice: 6,
+      sponsored: false,
+      popularityScore: 35,
+      status: "published",
+      couponCode: null,
+      redemptionUrl: null,
+    },
+    {
+      id: "sample-special-pastries",
+      title: "Sample 20% Off Pastries (Demo)",
+      point: CLOSE,
+      startsAt: hoursFromNow(now, -1),
+      expiresAt: daysFromNow(now, 14),
+      originalPrice: 10,
+      offerPrice: 8,
+      sponsored: false,
+      popularityScore: 20,
+      status: "published",
+    },
+    {
+      id: "sample-special-sponsored",
+      title: "Sample Sponsored Weekend Brunch (Demo)",
+      point: MODERATE,
+      startsAt: hoursFromNow(now, -1),
+      expiresAt: daysFromNow(now, 3),
+      originalPrice: 25,
+      offerPrice: 18,
+      sponsored: true,
+      popularityScore: 50,
+      status: "published",
+    },
+    {
+      id: "sample-special-free",
+      title: "Sample Free Appetizer With Entree (Demo)",
+      point: FARTHER,
+      startsAt: hoursFromNow(now, -3),
+      expiresAt: daysFromNow(now, 20),
+      originalPrice: null,
+      offerPrice: 0,
+      sponsored: false,
+      popularityScore: 10,
+      status: "published",
+    },
+    {
+      id: "sample-special-far-away",
+      title: "Sample Distant City Discount (Demo)",
+      point: OUTSIDE_RADIUS,
+      startsAt: hoursFromNow(now, -1),
+      expiresAt: daysFromNow(now, 7),
+      originalPrice: 15,
+      offerPrice: 10,
+      sponsored: false,
+      popularityScore: 5,
+      status: "published",
+    },
+    // Non-published statuses -- must never appear in any Home query.
+    {
+      id: "sample-special-expired",
+      title: "Sample Expired Discount (Demo)",
+      point: EDGE,
+      startsAt: daysFromNow(now, -20),
+      expiresAt: daysFromNow(now, -5),
+      originalPrice: 20,
+      offerPrice: 15,
+      sponsored: false,
+      popularityScore: 0,
+      status: "expired",
+    },
+    {
+      id: "sample-special-draft",
+      title: "Sample Draft Punch Card Deal (Demo)",
+      point: MODERATE,
+      startsAt: now,
+      expiresAt: daysFromNow(now, 30),
+      originalPrice: null,
+      offerPrice: null,
+      sponsored: false,
+      popularityScore: 0,
+      status: "draft",
+    },
   ];
 
   for (const special of specials) {
-    const expiresAt = Timestamp.fromMillis(now.toMillis() + special.daysUntilExpiry * 24 * 60 * 60 * 1000);
     await firestore.collection("specials").doc(special.id).set({
       schemaVersion: 1,
       ownerUid: "sample-user-1",
@@ -300,31 +751,31 @@ async function seedSpecials(firestore, GeoPoint, Timestamp) {
       normalizedTitle: special.title.toLowerCase(),
       description: "Emulator-only sample special — not a real offer.",
       imageUrl: null,
-      originalPrice: 10,
-      offerPrice: 8,
+      originalPrice: special.originalPrice,
+      offerPrice: special.offerPrice,
       currency: "USD",
-      couponCode: null,
-      terms: null,
-      startsAt: now,
-      expiresAt,
-      redemptionUrl: null,
+      couponCode: special.couponCode ?? null,
+      terms: "Emulator-only sample terms: one per customer, dine-in only.",
+      startsAt: special.startsAt,
+      expiresAt: special.expiresAt,
+      redemptionUrl: special.redemptionUrl ?? null,
       redemptionInstructions: "Show this screen at checkout (sample only).",
       inStore: true,
       online: false,
       quantityCap: null,
       address: null,
-      geo: new GeoPoint(DENVER.latitude, DENVER.longitude),
-      geohash: DENVER_GEOHASH,
+      geo: new GeoPoint(special.point.latitude, special.point.longitude),
+      geohash: encodeGeohash(special.point.latitude, special.point.longitude),
       city: "Denver",
       state: "CO",
       country: "US",
       timezone: "America/Denver",
-      status: "published",
-      sponsored: false,
-      popularityScore: 0,
+      status: special.status,
+      sponsored: special.sponsored,
+      popularityScore: special.popularityScore,
       createdAt: now,
       updatedAt: now,
-      publishedAt: now,
+      publishedAt: special.status === "published" ? now : null,
     });
   }
 }
@@ -457,6 +908,41 @@ async function seedEntitlements(firestore, Timestamp) {
   });
 }
 
+/**
+ * `users/{uid}/savedItems/{entityType}_{entityId}` (Chunk 6) — deterministic
+ * IDs matching `FirestorePaths.savedItemId`. Seeds saves under BOTH sample
+ * users so the Saved Items screen has real content to render, including one
+ * deliberately-unavailable case: `sample-user-pro-1` (not the owner) saves
+ * `sample-event-draft`, which stays owner-only-readable, so the Saved
+ * screen must render it as "This item is no longer available" rather than
+ * crashing or silently dropping it.
+ */
+async function seedSavedItems(firestore, Timestamp) {
+  const now = Timestamp.now();
+
+  async function save(uid, entityType, entityId) {
+    const id = `${entityType}_${entityId}`;
+    await firestore.collection("users").doc(uid).collection("savedItems").doc(id).set({
+      schemaVersion: 1,
+      entityType,
+      entityId,
+      createdAt: now,
+    });
+  }
+
+  await save("sample-user-1", "event", "sample-event-today-food");
+  await save("sample-user-1", "event", "sample-event-cancelled");
+  await save("sample-user-1", "special", "sample-special-happy-hour");
+  await save("sample-user-1", "special", "sample-special-expired");
+  await save("sample-user-1", "business", "sample-business-verified-2");
+
+  await save("sample-user-pro-1", "event", "sample-event-weekend-music");
+  await save("sample-user-pro-1", "special", "sample-special-expiring-today");
+  await save("sample-user-pro-1", "business", "sample-business-verified-1");
+  // Deliberately unavailable: sample-user-pro-1 doesn't own this draft event.
+  await save("sample-user-pro-1", "event", "sample-event-draft");
+}
+
 async function seedAppConfig(firestore, Timestamp) {
   await firestore.collection("appConfig").doc("categories").set({
     schemaVersion: 1,
@@ -485,6 +971,7 @@ async function main() {
   await seedTrip(firestore, Timestamp);
   await seedEntitlements(firestore, Timestamp);
   await seedAppConfig(firestore, Timestamp);
+  await seedSavedItems(firestore, Timestamp);
 
   const seededAt = new Date().toISOString();
   await firestore.collection("_emulatorSeed").doc("marker").set({

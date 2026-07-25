@@ -36,17 +36,27 @@ describe("publicProfiles/{uid}", () => {
     await assertSucceeds(db.collection("publicProfiles").doc("user-1").get());
   });
 
-  // Chunk 4: creation moved to the trusted `provisionUserProfile` callable
-  // (Admin SDK) — clients can no longer create this document themselves,
-  // even with an otherwise-valid, supporterBadge-false payload.
-  it("owner cannot create their own public profile", async () => {
+  // Self-service create — see SECURITY.md §1.1 for why this project creates
+  // the public profile client-side (Spark plan, no Cloud Functions) instead
+  // of through a trusted callable.
+  it("owner creates their own public profile with a valid payload", async () => {
     const db = testEnv.authenticatedContext("user-1").firestore();
-    await assertFails(db.collection("publicProfiles").doc("user-1").set(validCreate));
+    await assertSucceeds(db.collection("publicProfiles").doc("user-1").set(validCreate));
   });
 
   it("owner cannot create their public profile with supporterBadge true", async () => {
     const db = testEnv.authenticatedContext("user-1").firestore();
     await assertFails(db.collection("publicProfiles").doc("user-1").set({ ...validCreate, supporterBadge: true }));
+  });
+
+  it("owner cannot create their public profile with a non-null bio", async () => {
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertFails(db.collection("publicProfiles").doc("user-1").set({ ...validCreate, bio: "Hi there" }));
+  });
+
+  it("another user cannot create a public profile for someone else", async () => {
+    const db = testEnv.authenticatedContext("user-2").firestore();
+    await assertFails(db.collection("publicProfiles").doc("user-1").set(validCreate));
   });
 
   it("owner updates safe fields", async () => {

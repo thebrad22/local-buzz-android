@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.localbuzz.app.core.designsystem.component.LocalBuzzTextField
@@ -31,15 +30,19 @@ fun SignInRoute(
     onNavigateBack: () -> Unit,
     onNavigateToResetPassword: () -> Unit,
     onNavigateToCreateAccount: () -> Unit,
+    onSignedIn: () -> Unit,
     viewModel: SignInViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(uiState.infoMessage) {
-        uiState.infoMessage?.let { message ->
+    LaunchedEffect(uiState.didSignIn) {
+        if (uiState.didSignIn) onSignedIn()
+    }
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { message ->
             snackbarHostState.showSnackbar(message)
-            viewModel.onAction(SignInUiAction.InfoMessageShown)
+            viewModel.onAction(SignInUiAction.ErrorMessageShown)
         }
     }
 
@@ -73,23 +76,19 @@ private fun SignInScreen(
                 .padding(LocalBuzzDimens.space16),
             verticalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space16),
         ) {
-            Text(
-                text = "Authentication wiring (Firebase Auth) will be added in a later chunk. " +
-                    "This screen is a visual placeholder today.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             LocalBuzzTextField(
                 value = uiState.email,
                 onValueChange = { onAction(SignInUiAction.EmailChanged(it)) },
                 label = "Email",
                 keyboardType = KeyboardType.Email,
+                enabled = !uiState.isSubmitting,
             )
             LocalBuzzTextField(
                 value = uiState.password,
                 onValueChange = { onAction(SignInUiAction.PasswordChanged(it)) },
                 label = "Password",
                 isPassword = true,
+                enabled = !uiState.isSubmitting,
             )
             TextButton(onClick = onNavigateToResetPassword) {
                 Text("Forgot password?")
@@ -98,6 +97,16 @@ private fun SignInScreen(
                 text = "Sign in",
                 onClick = { onAction(SignInUiAction.Submit) },
                 isLoading = uiState.isSubmitting,
+                enabled = uiState.canSubmit,
+            )
+            HorizontalDivider()
+            GoogleSignInButton(
+                onStarted = { onAction(SignInUiAction.GoogleSignInStarted) },
+                onSucceeded = { onAction(SignInUiAction.GoogleSignInSucceeded(it)) },
+                onCancelled = { onAction(SignInUiAction.GoogleSignInCancelled) },
+                onUnavailable = { onAction(SignInUiAction.GoogleSignInUnavailable) },
+                onFailed = { onAction(SignInUiAction.GoogleSignInFailed(it)) },
+                enabled = !uiState.isSubmitting && !uiState.isGoogleSignInInProgress,
             )
             TextButton(onClick = onNavigateToCreateAccount) {
                 Text("Don't have an account? Create one")

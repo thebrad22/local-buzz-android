@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Business-management-specific strings, kept in a dedicated file rather than
+  the shared app/src/main/res/values/strings.xml — that file isn't in this
+  chunk's owned file set (see feature/business/INTEGRATION_REQUIREMENTS.md's
+  "Resource conflicts"). Android merges any number of values/*.xml files
+  automatically, so this coexists with the shared file with no build change
+  needed. Screen titles and primary calls-to-action are externalized here;
+  most field-level labels remain inline literals in the Composables,
+  matching the shared strings.xml's own "top-level labels only" scope
+  (APP_SPEC.md doesn't call for full i18n this chunk).
+-->
+<resources>
+    <string name="business_my_businesses_title">My Businesses</string>
+    <string name="business_register_title">Register Business</string>
+    <string name="business_edit_title">Edit Business</string>
+    <string name="business_verification_title">Verification</string>
+    <string name="business_analytics_title">Analytics</string>
+    <string name="business_event_create_title">Create Event</string>
+    <string name="business_event_edit_title">Edit Event</string>
+    <string name="business_special_create_title">Create Special</string>
+    <string name="business_special_edit_title">Edit Special</string>
+
+    <string name="business_empty_title">No businesses yet</string>
+    <string name="business_empty_description">Register your business to publish events and specials on LocalBuzz.</string>
+    <string name="business_register_action">Register a business</string>
+    <string name="business_register_another_action">Register another business</string>
+
+    <string name="business_save_draft_action">Save Draft</string>
+    <string name="business_preview_action">Preview</string>
+    <string name="business_publish_action">Publish</string>
+    <string name="business_unpublish_action">Unpublish</string>
+    <string name="business_duplicate_action">Duplicate</string>
+    <string name="business_delete_action">Delete</string>
+    <string name="business_submit_action">Submit</string>
+
+    <string name="business_verification_status_unverified">Unverified</string>
+    <string name="business_verification_status_pending">Pending review</string>
+    <string name="business_verification_status_verified">Verified</string>
+    <string name="business_verification_status_rejected">Rejected — you may resubmit</string>
+    <string name="business_verification_status_suspended">Suspended</string>
+
+    <string name="business_offline_message">You\'re offline. Connect to see your businesses.</string>
+    <string name="business_load_error_message">We couldn\'t load your businesses.</string>
+    <string name="business_action_error_message">Couldn\'t complete that action — try again.</string>
+</resources>

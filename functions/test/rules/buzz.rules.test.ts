@@ -150,6 +150,59 @@ describe("buzzChannels/{channelId}/messages/{messageId}", () => {
   });
 });
 
+describe("buzzChannels/{channelId}/messages/{messageId}/reactions/{uid} (BUZZ.md §2 — pending integration)", () => {
+  // These document the CURRENT, correct-for-today behavior: no rule exists yet for this
+  // subcollection, so it falls through to the deny-by-default fallback. Once
+  // feature/buzz/INTEGRATION_REQUIREMENTS.md's reactions rule ships, flip these two
+  // `assertFails` calls to `assertSucceeds` (self-reaction) — the impersonation case
+  // should keep failing either way.
+  it("TODO(reactions rule): a signed-in user cannot yet set their own reaction", async () => {
+    await seedChannel("chan-1");
+    await seedActiveAccount("user-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("buzzChannels").doc("chan-1").collection("messages").doc("msg-1")
+        .set(validMessageCreate("user-1"));
+    });
+
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertFails(
+      db.collection("buzzChannels").doc("chan-1").collection("messages").doc("msg-1")
+        .collection("reactions").doc("user-1").set({ emoji: "👍", createdAt: new Date() }),
+    );
+  });
+
+  it("a user can never set a reaction document under another uid's id (impersonation)", async () => {
+    await seedChannel("chan-1");
+    await seedActiveAccount("user-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("buzzChannels").doc("chan-1").collection("messages").doc("msg-1")
+        .set(validMessageCreate("user-1"));
+    });
+
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertFails(
+      db.collection("buzzChannels").doc("chan-1").collection("messages").doc("msg-1")
+        .collection("reactions").doc("user-2").set({ emoji: "👍", createdAt: new Date() }),
+    );
+  });
+});
+
+describe("buzzChannels/{channelId}/slowMode/{uid} (BUZZ.md §3 — pending integration)", () => {
+  // Same status as the reactions block above: no rule exists for this path yet, so
+  // slow-mode enforcement stays client-side-only until INTEGRATION_REQUIREMENTS.md's
+  // rule change ships (documented, not applied, by this chunk — see BUZZ.md §3 for why
+  // wiring this into sendMessage's batch today would break message sending instead of
+  // just leaving slow mode unenforced).
+  it("TODO(slow-mode rule): a signed-in user cannot yet write their own slow-mode tracker doc", async () => {
+    await seedChannel("chan-1");
+    await seedActiveAccount("user-1");
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertFails(
+      db.collection("buzzChannels").doc("chan-1").collection("slowMode").doc("user-1").set({ lastMessageAt: new Date() }),
+    );
+  });
+});
+
 describe("reports/{reportId} (Buzz message reporting)", () => {
   it("report creation succeeds for a buzz_message entity type", async () => {
     const db = testEnv.authenticatedContext("user-1").firestore();

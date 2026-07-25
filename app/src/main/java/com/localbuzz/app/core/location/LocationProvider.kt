@@ -11,16 +11,11 @@ sealed interface LocationResult {
 }
 
 /**
- * Feature code (Home's location selector, Explore, Trips) depends on this
- * interface, never on FusedLocationProviderClient directly. No Android
- * location permission is requested in this chunk — [PlaceholderLocationProvider]
- * always reports [LocationResult.Unavailable] until the location chunk wires
- * up Google Play Services Location + a runtime permission flow.
+ * Feature code (Home's location selector, Explore, Trips, onboarding's
+ * Location step via [com.localbuzz.app.domain.repository.LocationRepository])
+ * depends on this interface, never on `FusedLocationProviderClient` directly
+ * — see [FusedLocationProvider] for the real implementation.
  */
 interface LocationProvider {
     suspend fun getCurrentLocation(): LocationResult
-}
-
-class PlaceholderLocationProvider @javax.inject.Inject constructor() : LocationProvider {
-    override suspend fun getCurrentLocation(): LocationResult = LocationResult.Unavailable
 }

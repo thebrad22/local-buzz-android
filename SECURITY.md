@@ -7,19 +7,39 @@ what's explicitly deferred.
 
 ## 1. Authentication model
 
-No authentication UI exists yet (arrives in Chunk 4 — see
-`PROJECT_STATE.md`'s `NEXT_CHUNK_HANDOFF`). This chunk's rules and
-repositories are written against the *eventual* Firebase Auth model
-described in `APP_SPEC.md` §6.1: email/password and Google Sign-In,
-persistent sessions via Firebase Auth's own token refresh, no custom OTP
-system.
+**Chunk 4 implements this for real**: Firebase Auth email/password
+registration, sign-in, email verification, password reset, and Google
+Sign-In via Android Credential Manager. Persistent sessions come from
+Firebase Auth's own token refresh — no custom session token, no custom OTP
+system. See `AUTH_SETUP.md` for Console setup and `AuthRepository`/
+`FirebaseAuthRepositoryImpl` for the implementation.
 
 Every rule and repository method that requires a signed-in caller checks
 `request.auth != null` (`isSignedIn()` in rules; `FirebaseAvailability` +
-Firebase Auth session state on the Android side, once wired up). Rules
-tests in this chunk use `@firebase/rules-unit-testing`'s
-`authenticatedContext(uid)`/`unauthenticatedContext()` to simulate both
-states without needing real sign-in UI.
+`AuthRepository.observeAuthState()` on the Android side). Rules tests use
+`@firebase/rules-unit-testing`'s `authenticatedContext(uid)`/
+`unauthenticatedContext()` to simulate both states without needing a real
+signed-in session; the Auth-emulator-backed tests in
+`functions/test/rules/provisionUserProfile.test.ts` additionally exercise
+real account provisioning end-to-end.
+
+### 1.1 Account provisioning is client-side, validated by rules
+
+`users/{uid}` and `publicProfiles/{uid}` are created by the client
+(`UserRepositoryImpl.provisionUserIfMissing`, called right after
+registration/sign-in) — `firestore.rules`' `create` rule pins every
+privileged field to its only safe value (`roles == ['user']`,
+`onboardingComplete == false`, `accountStatus == 'active'`,
+`isBusinessOwner == false`, `supporterBadge == false`,
+`bio == null`, `approximateAreaLabel == null`) so a client can never grant
+itself a role, tamper with account status, or claim business/supporter
+status on create. Chunk 4 originally moved this to a trusted
+`provisionUserProfile` callable (Admin SDK, bypasses rules) with
+`create: if false` in the rules — reverted back to a validated self-service
+create because this project runs on the free Spark plan, which cannot
+deploy Cloud Functions at all. `functions/src/functions/provisionUserProfile.ts`
+is kept, unused, as the drop-in replacement for this path once the project
+upgrades to Blaze. See `DATA_MODEL.md` §12.
 
 ## 2. Custom claims are the only trusted role source
 
@@ -147,6 +167,39 @@ ownership — was implemented with syntax verified against Firebase's own
 documented example, then found to fail at runtime in this emulator
 environment specifically. See `DATA_MODEL.md` §10 for the fallback taken.
 
+**Chunk 5 (Home discovery feed)** added 7 more rules tests (now 136/136,
+14 suites) — removed/cancelled events, a removed special, sponsored-field
+protection on specials (`sponsored == true` rejected on create, mirroring
+the existing events test), inactive businesses, and an explicit
+unauthenticated-read check for active businesses. No rule *logic* changed
+— Home's queries only need the read gates already in place — but running
+Home's actual query shapes against the emulator surfaced a genuine missing
+Firestore composite index (`businesses`: `status+geohash`, a distinct gap
+from *security* rules) — see `DATA_MODEL.md` §8 and `HOME_FEED.md` §11.
+
+**Chunk 6 (detail screens, saved items, engagement analytics)** added 27
+more rules tests (now 163/163, 16 suites) and, unlike Chunk 5, changed real
+rule *logic* in two places — both found by actually writing and running the
+tests, not by review alone:
+
+1. **`events`/`specials` read rules widened** so a saved cancelled/expired
+   item stays reachable and clearly labeled instead of becoming a
+   permission error: `events` now accepts
+   `status in ['published', 'cancelled', 'expired']` (was `'published'`
+   only); `specials` now accepts `status in ['published', 'expired']`.
+   `draft`/`unpublished`/`removed` stay owner/manager/admin-only.
+   Businesses are deliberately excluded — see `DATA_MODEL.md` §13.
+2. **`reports/{reportId}`'s `create` rule now pins `assignedModeratorUid`/
+   `resolution` to `null`** — the previous rule validated `reporterUid`/
+   `status`/`entityType`/`reason` but never restricted those two fields,
+   so a reporter could pre-file their own report as already-triaged.
+
+Also new this chunk: `recordEngagement.test.ts` (8 tests, a new suite) —
+the first Function in this repo whose Firestore *writes* (not just its
+request-validation logic) are exercised against the real emulator, since
+`analyticsDaily`/`analyticsDedup`/`engagementRateLimits` are all
+transaction-based Firestore operations. See `ENGAGEMENT_ANALYTICS.md`.
+
 ## 8. Threats considered
 
 - **Client-forged privileged fields** (roles, verification, sponsored,
@@ -181,6 +234,22 @@ environment specifically. See `DATA_MODEL.md` §10 for the fallback taken.
   (rules only prevent clients from doing it themselves).
 - App Check enforcement is prepared (Chunk 2) but not yet turned on for any
   real project — see `FIREBASE_SETUP.md` §7.
+- Sponsored-content exclusion for Pro users (Chunk 5) is enforced entirely
+  client-side, reading the existing no-op `core.billing.EntitlementRepository`
+  — there is no server-side check preventing a modified client from
+  requesting sponsored content anyway. This isn't a data-exposure risk
+  (sponsored events/specials are already publicly readable once published,
+  same as any other published content), only a UX/business-logic guarantee
+  that doesn't yet have a backend backstop. Revisit once entitlements are
+  mirrored server-side (Chunk 13).
+- **`recordEngagement` (Chunk 6) is written and tested against the real
+  Firestore emulator but not deployed** — this project remains on the
+  Firebase Spark plan, which cannot host Cloud Functions at all (same
+  constraint as `provisionUserProfile`, §1.1). Its rate limiting (60
+  calls/minute/uid) and idempotency dedup are real and tested, but provide
+  no protection in production today since the Function isn't reachable
+  there. Revisit deployment, plus layering App Check enforcement on top,
+  once Blaze is enabled. See `ENGAGEMENT_ANALYTICS.md` §2.5, §3.
 
 ## 10. Emulator test strategy
 

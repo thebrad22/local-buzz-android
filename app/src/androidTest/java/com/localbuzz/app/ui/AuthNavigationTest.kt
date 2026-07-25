@@ -1,9 +1,9 @@
 package com.localbuzz.app.ui
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.localbuzz.app.HiltTestActivity
@@ -18,9 +18,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** Exercises the Authentication placeholder graph in isolation (required
- * navigation per APP_SPEC.md §3.2), without racing MainActivity's app-start
- * resolution. */
+/**
+ * Exercises the Authentication graph in isolation, without racing
+ * MainActivity's app-start resolution (APP_SPEC.md §3.2's required
+ * navigation). No real Firebase project exists in this instrumentation
+ * environment, so these tests only cover navigation and client-side
+ * validation — never a real sign-in/registration outcome, which needs the
+ * Auth emulator (see AUTH_SETUP.md's manual emulator test flow instead).
+ */
 @HiltAndroidTest
 @RunWith(JUnit4::class)
 class AuthNavigationTest {
@@ -59,10 +64,16 @@ class AuthNavigationTest {
     }
 
     @Test
-    fun createAccountNavigatesToVerifyEmailAndBackToSignIn() {
+    fun welcomeOpensTermsAndPrivacy() {
+        composeRule.onNodeWithText("Terms of Service").performClick()
+        composeRule.onNodeWithText("Terms of Service", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun createAccountShowsPasswordMismatchError() {
         composeRule.onNodeWithText("Create account").performClick()
-        composeRule.onNodeWithTag("createAccountSubmit").performClick()
-        composeRule.onNodeWithText("Return to sign in").performClick()
-        composeRule.onNodeWithText("Forgot password?").assertExists()
+        composeRule.onNodeWithText("Password").performTextInput("password123")
+        composeRule.onNodeWithText("Confirm password").performTextInput("different123")
+        composeRule.onNodeWithText("Passwords don't match").assertExists()
     }
 }

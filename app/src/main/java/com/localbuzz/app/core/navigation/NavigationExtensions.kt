@@ -18,3 +18,19 @@ fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
         restoreState = true
     }
 }
+
+/**
+ * Every top-level auth/onboarding transition (sign-in success, registration
+ * success, email verified, onboarding completed, sign-out, account status
+ * resolved) routes through this — back to [SplashRoute] with the entire
+ * back stack cleared — rather than navigating to a specific destination
+ * itself. Splash re-resolves via `AuthAppStartStateRepository` and is the
+ * only place that ever chooses among the top-level destinations; see that
+ * repository's doc comment for why. This both clears the authenticated back
+ * stack on sign-out and clears the auth back stack after onboarding
+ * completes, satisfying "no Back reveals previously-authenticated content"
+ * with one shared mechanism instead of a bespoke `popUpTo` at each call site.
+ */
+fun NavHostController.navigateToSplashAndResolve() {
+    navigate(SplashRoute) { popUpTo(0) { inclusive = true } }
+}

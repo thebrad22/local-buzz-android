@@ -10,13 +10,16 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
-import com.localbuzz.app.core.navigation.MainRoutes
+import com.localbuzz.app.core.navigation.AppRoute
 import com.localbuzz.app.core.navigation.OnboardingRoutes
+import com.localbuzz.app.core.navigation.navigateToSplashAndResolve
 
 /**
- * Onboarding placeholder graph. All 7 steps share one [OnboardingViewModel]
- * instance scoped to this graph's own back stack entry, so step data
- * survives Back/Continue navigation within the flow (APP_SPEC.md §3.2).
+ * All 8 steps share one [OnboardingViewModel] instance scoped to this
+ * graph's own back stack entry, so step data survives Back/Continue
+ * navigation within the flow. Completion is the only step that performs a
+ * real write (triggered on entering that screen, see [CompletionScreen]) —
+ * every other step only updates in-memory/DataStore-persisted state.
  */
 fun NavGraphBuilder.onboardingGraph(navController: NavHostController) {
     navigation<OnboardingRoutes.Graph>(startDestination = OnboardingRoutes.NamePhoto) {
@@ -88,20 +91,47 @@ fun NavGraphBuilder.onboardingGraph(navController: NavHostController) {
                 onBack = navController::popBackStack,
                 onContinue = {
                     onAction(OnboardingUiAction.Continue)
+                    navController.navigate(OnboardingRoutes.Review)
+                },
+            )
+        }
+        composable<OnboardingRoutes.Review> { entry ->
+            val (uiState, onAction) = onboardingState(navController, entry)
+            ReviewScreen(
+                uiState = uiState,
+                onAction = { action ->
+                    onAction(action)
+                    if (action is OnboardingUiAction.EditStep) {
+                        navController.navigate(routeForStep(action.step))
+                    }
+                },
+                onBack = navController::popBackStack,
+                onContinue = {
+                    onAction(OnboardingUiAction.Continue)
                     navController.navigate(OnboardingRoutes.Completion)
                 },
             )
         }
-        composable<OnboardingRoutes.Completion> {
+        composable<OnboardingRoutes.Completion> { entry ->
+            val (uiState, onAction) = onboardingState(navController, entry)
             CompletionScreen(
-                onGetStarted = {
-                    navController.navigate(MainRoutes.Graph) {
-                        popUpTo(OnboardingRoutes.Graph) { inclusive = true }
-                    }
-                },
+                uiState = uiState,
+                onAction = onAction,
+                onGetStarted = { navController.navigateToSplashAndResolve() },
             )
         }
     }
+}
+
+private fun routeForStep(step: OnboardingStep): AppRoute = when (step) {
+    OnboardingStep.NAME_PHOTO -> OnboardingRoutes.NamePhoto
+    OnboardingStep.LOCATION -> OnboardingRoutes.Location
+    OnboardingStep.SEARCH_RADIUS -> OnboardingRoutes.SearchRadius
+    OnboardingStep.INTERESTS -> OnboardingRoutes.Interests
+    OnboardingStep.OPTIONAL_DETAILS -> OnboardingRoutes.OptionalDetails
+    OnboardingStep.NOTIFICATIONS -> OnboardingRoutes.Notifications
+    OnboardingStep.REVIEW -> OnboardingRoutes.Review
+    OnboardingStep.COMPLETION -> OnboardingRoutes.Completion
 }
 
 @Composable

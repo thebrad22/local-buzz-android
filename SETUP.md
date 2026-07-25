@@ -59,14 +59,19 @@ prints the final APK path:
 
 ### Switching the debug app-start destination
 
-By default a debug build launches straight into **Main** (fastest for UI
-iteration). To start from Authentication or Onboarding instead:
+By default a debug build resolves its start destination for real, from
+Firebase Auth session state + Firestore onboarding/account-status fields
+(`AuthAppStartStateRepository`) — the same logic a release build uses. To
+force a specific destination instead (Authentication, Verify Email,
+Onboarding, Main, Account Status, or Deletion Pending) regardless of the
+real session state:
 
 - **Local override (persists across rebuilds, not committed):** set
-  `DEBUG_START_DESTINATION=auth` (or `onboarding`) in `local.properties`.
+  `DEBUG_START_DESTINATION=auth` (or `onboarding`, etc.) in `local.properties`.
 - **In-app (session-only):** open **Account → Debug info** (debug builds
-  only) and tap Authentication/Onboarding/Main — this takes effect on the
-  *next* cold start of the app process.
+  only) and tap one of the six destination chips — this takes effect
+  immediately (no restart needed) and reverts to real resolution if you
+  tap the same chip again to deselect it.
 
 This mechanism is compiled out of release builds — see
 `BuildConfig.IS_DEBUG_MENU_ENABLED`, which is `false` for the `release`

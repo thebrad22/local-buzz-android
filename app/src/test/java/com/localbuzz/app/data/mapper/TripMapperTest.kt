@@ -75,4 +75,32 @@ class TripMapperTest {
             )
         }
     }
+
+    @Test
+    fun `update map never re-includes ownerUid, schemaVersion, or createdAt`() {
+        val map = tripUpdateMap(
+            name = "Denver Weekend", destinationLabel = null, destinationGeo = null, destinationGeohash = null,
+            destinationCity = null, destinationState = null, destinationCountry = null, timezone = null,
+            startDate = LocalDate.of(2026, 8, 1), endDate = LocalDate.of(2026, 8, 5), interests = emptyList(),
+            travelerType = null, budget = null, pace = TripPace.BALANCED, transportMode = TransportMode.MIXED,
+            status = TripStatus.ARCHIVED,
+        )
+        assertThat(map).doesNotContainKey("ownerUid")
+        assertThat(map).doesNotContainKey("schemaVersion")
+        assertThat(map).doesNotContainKey("createdAt")
+        assertThat(map["status"]).isEqualTo("archived")
+    }
+
+    @Test
+    fun `update map rejects an end date before the start date, same as create`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            tripUpdateMap(
+                name = "Trip", destinationLabel = null, destinationGeo = null, destinationGeohash = null,
+                destinationCity = null, destinationState = null, destinationCountry = null, timezone = null,
+                startDate = LocalDate.of(2026, 8, 5), endDate = LocalDate.of(2026, 8, 1), interests = emptyList(),
+                travelerType = null, budget = null, pace = TripPace.BALANCED, transportMode = TransportMode.MIXED,
+                status = TripStatus.ACTIVE,
+            )
+        }
+    }
 }

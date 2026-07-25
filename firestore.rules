@@ -70,6 +70,10 @@ service cloud.firestore {
       return value is string && value.size() >= minLen && value.size() <= maxLen;
     }
 
+    function isValidNullableString(value, maxLen) {
+      return value == null || (value is string && value.size() <= maxLen);
+    }
+
     function hasOnlyAllowedFields(data, allowed) {
       return data.diff(resource.data).affectedKeys().hasOnly(allowed);
     }
@@ -83,11 +87,20 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isOwner(uid);
 
-      // Chunk 4: account creation moved to the trusted `provisionUserProfile`
-      // callable (Admin SDK, bypasses rules entirely) — clients can no
-      // longer create this document themselves, even with an otherwise-
-      // valid payload. See AUTH_SETUP.md / SECURITY.md.
-      allow create: if false;
+      // Self-service create — the client creates its own account document
+      // right after Firebase Auth registration/sign-in
+      // (UserRepositoryImpl.provisionUserIfMissing), since this project
+      // currently runs on the Spark plan (no Cloud Functions available for
+      // a trusted server-side provisioning step). Every privileged field is
+      // pinned to its only safe value so a client can never grant itself a
+      // role, tamper with accountStatus, or claim business ownership on
+      // create. See SECURITY.md §1.1.
+      allow create: if isOwner(uid) &&
+        request.resource.data.roles == ['user'] &&
+        request.resource.data.onboardingComplete == false &&
+        request.resource.data.accountStatus == 'active' &&
+        request.resource.data.isBusinessOwner == false &&
+        isValidNullableString(request.resource.data.get('displayName', null), 60);
 
       // roles / accountStatus / isBusinessOwner are never in this allowlist —
       // server-only (SECURITY.md).
@@ -123,8 +136,15 @@ service cloud.firestore {
     match /publicProfiles/{uid} {
       allow read: if isSignedIn();
 
-      // Chunk 4: same provisioning-callable-only change as users/{uid} above.
-      allow create: if false;
+      // Self-service create — same reasoning as users/{uid} above.
+      // supporterBadge/bio/approximateAreaLabel are pinned to their only
+      // safe create-time values so a client can never grant itself
+      // supporter status on create.
+      allow create: if isOwner(uid) &&
+        request.resource.data.supporterBadge == false &&
+        request.resource.data.bio == null &&
+        request.resource.data.approximateAreaLabel == null &&
+        isValidNullableString(request.resource.data.get('displayName', null), 60);
 
       // supporterBadge is never in this allowlist — server-only (SECURITY.md).
       allow update: if isOwner(uid) &&
@@ -179,7 +199,12 @@ service cloud.firestore {
     // ==================== events/{eventId} ====================
 
     match /events/{eventId} {
-      allow read: if resource.data.status == 'published' ||
+      // published/cancelled/expired are all publicly readable (Chunk 6):
+      // a saved event that later gets cancelled or ages past its date must
+      // stay reachable from Saved Items and any direct route, clearly
+      // labeled by the client rather than turning into a permission error.
+      // draft/unpublished/removed remain owner/manager/admin-only.
+      allow read: if resource.data.status in ['published', 'cancelled', 'expired'] ||
         (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
         (resource.data.get('businessId', null) != null && controlsBusiness(resource.data.businessId)) ||
         isAdmin();
@@ -213,7 +238,11 @@ service cloud.firestore {
     // ==================== specials/{specialId} ====================
 
     match /specials/{specialId} {
-      allow read: if resource.data.status == 'published' ||
+      // published/expired are both publicly readable (Chunk 6) — same
+      // reasoning as events: a saved special that later expires must stay
+      // reachable, clearly labeled expired by the client. draft/unpublished/
+      // removed remain owner/manager/admin-only.
+      allow read: if resource.data.status in ['published', 'expired'] ||
         (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
         controlsBusiness(resource.data.businessId) ||
         isAdmin();
@@ -311,11 +340,18 @@ service cloud.firestore {
     // ==================== reports/{reportId} ====================
 
     match /reports/{reportId} {
+      // assignedModeratorUid/resolution must be absent (null) on create —
+      // without this, nothing stopped a reporter from pre-filling their own
+      // report as already-triaged (Chunk 6, caught by actually writing a
+      // rules test for this exact case rather than only reviewing the rule).
       allow create: if isSignedIn() &&
         request.resource.data.reporterUid == request.auth.uid &&
         request.resource.data.status == 'pending' &&
         request.resource.data.entityType in ['event', 'special', 'business', 'buzz_message', 'user'] &&
-        isValidString(request.resource.data.reason, 1, 200);
+        isValidString(request.resource.data.reason, 1, 200) &&
+        isValidNullableString(request.resource.data.get('details', null), 2000) &&
+        request.resource.data.get('assignedModeratorUid', null) == null &&
+        request.resource.data.get('resolution', null) == null;
 
       allow read: if isSignedIn() && (resource.data.reporterUid == request.auth.uid || isModerator());
       allow update: if isModerator();

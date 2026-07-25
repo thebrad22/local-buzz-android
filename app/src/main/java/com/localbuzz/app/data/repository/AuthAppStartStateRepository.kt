@@ -1,6 +1,7 @@
 package com.localbuzz.app.data.repository
 
 import com.localbuzz.app.BuildConfig
+import com.localbuzz.app.core.common.DispatcherProvider
 import com.localbuzz.app.core.navigation.AppStartDestination
 import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.model.AccountStatus
@@ -9,7 +10,6 @@ import com.localbuzz.app.domain.model.UserAccount
 import com.localbuzz.app.domain.repository.AuthRepository
 import com.localbuzz.app.domain.repository.UserRepository
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
@@ -53,9 +53,13 @@ import javax.inject.Singleton
 class AuthAppStartStateRepository @Inject constructor(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
+    dispatcherProvider: DispatcherProvider,
 ) : AppStartStateRepository {
 
-    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // Injected (not hard-coded to Dispatchers.Default) so tests can supply
+    // Dispatchers.Unconfined and observe resolution deterministically —
+    // see AppStartStateRepositoryTest.
+    private val repositoryScope = CoroutineScope(SupervisorJob() + dispatcherProvider.default)
     private val _state = MutableStateFlow<AppStartState>(AppStartState.Loading)
     override val state: StateFlow<AppStartState> = _state.asStateFlow()
 

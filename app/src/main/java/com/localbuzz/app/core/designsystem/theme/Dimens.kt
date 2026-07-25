@@ -17,6 +17,9 @@ object LocalBuzzDimens {
     val minTouchTarget: Dp = 48.dp
 
     val cardImageHeight: Dp = 120.dp
+    /** Detail-screen hero image height (Chunk 6) — taller than a card's
+     * [cardImageHeight] since it's the primary visual on its own screen. */
+    val heroImageHeight: Dp = 240.dp
     val iconSizeSmall: Dp = 20.dp
     val iconSizeMedium: Dp = 24.dp
     val iconSizeLarge: Dp = 48.dp

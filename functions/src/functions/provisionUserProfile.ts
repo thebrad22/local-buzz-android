@@ -1,9 +1,13 @@
 /**
- * Trusted account provisioning — the only writer of `users/{uid}` and
- * `publicProfiles/{uid}` creation (`firestore.rules` denies clients
- * creating either document directly, see SECURITY.md). Called by the
- * Android app immediately after a successful email registration or a
- * first-time Google sign-in.
+ * Trusted server-side account provisioning. Currently NOT called by the
+ * Android app — this project runs on the Spark plan, which can't deploy
+ * Cloud Functions at all, so `UserRepositoryImpl.provisionUserIfMissing`
+ * creates `users/{uid}` and `publicProfiles/{uid}` directly, validated by
+ * `firestore.rules` instead (see SECURITY.md §1.1). Kept here, unused, as
+ * the drop-in replacement for that client-side path once the project
+ * upgrades to Blaze and a trusted server-side provisioning step is wanted
+ * again — swap the rules' `create` condition back to `if false` and point
+ * the Android call site back at this callable.
  *
  * Idempotent by design: re-invoking after the documents already exist is a
  * safe no-op (checked via a transaction so two near-simultaneous calls for

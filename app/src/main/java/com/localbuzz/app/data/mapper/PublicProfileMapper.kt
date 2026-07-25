@@ -22,8 +22,12 @@ fun publicProfileCreateMap(displayName: String?, photoUrl: String?): Map<String,
     "photoUrl" to photoUrl,
     "bio" to null,
     "approximateAreaLabel" to null,
-    // supporterBadge is never set by the client, even on create — it
-    // defaults server-side / via trusted backend logic (SECURITY.md).
+    // Explicitly pinned to false — firestore.rules' create rule asserts
+    // request.resource.data.supporterBadge == false so a client can never
+    // grant itself supporter status; the field must actually be present in
+    // the payload or that check throws ("Property supporterBadge is
+    // undefined on object"), which Firestore treats as a denial.
+    "supporterBadge" to false,
     "createdAt" to FieldValue.serverTimestamp(),
     "updatedAt" to FieldValue.serverTimestamp(),
 )
@@ -38,6 +42,29 @@ fun publicProfileUpdateMap(displayName: String?, photoUrl: String?, bio: String?
         "displayName" to displayName,
         "photoUrl" to photoUrl,
         "bio" to bio,
+        "approximateAreaLabel" to approximateAreaLabel,
+        "updatedAt" to FieldValue.serverTimestamp(),
+    )
+}
+
+/**
+ * Onboarding completion only ever touches displayName/photoUrl/
+ * approximateAreaLabel — deliberately omits `bio` entirely (rather than
+ * passing `bio = null` through [publicProfileUpdateMap], which would write
+ * a literal null and clobber a bio set through a future "edit profile"
+ * screen this chunk doesn't build yet).
+ */
+fun publicProfileOnboardingCompletionMap(
+    displayName: String,
+    photoUrl: String?,
+    approximateAreaLabel: String?,
+): Map<String, Any?> {
+    require(displayName.length <= PublicProfile.MAX_DISPLAY_NAME_LENGTH) {
+        "displayName must be at most ${PublicProfile.MAX_DISPLAY_NAME_LENGTH} characters"
+    }
+    return mapOf(
+        "displayName" to displayName,
+        "photoUrl" to photoUrl,
         "approximateAreaLabel" to approximateAreaLabel,
         "updatedAt" to FieldValue.serverTimestamp(),
     )

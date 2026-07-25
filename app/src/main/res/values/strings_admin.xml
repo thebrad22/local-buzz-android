@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Admin-section-specific strings, kept in a dedicated file rather than the
+  shared app/src/main/res/values/strings.xml — that file isn't in this
+  chunk's owned file set. Android merges any number of values/*.xml files
+  automatically, so this coexists with the shared file with no build change
+  needed (matches feature/business's strings_business.xml precedent).
+  Screen titles and access-denied/maintenance/update messaging are
+  externalized here since those are the strings most likely to need
+  localization or copy review; most field-level labels remain inline
+  literals in the Composables, matching this repo's existing "top-level
+  labels only" scope.
+-->
+<resources>
+    <string name="admin_dashboard_title">Admin</string>
+    <string name="admin_verifications_title">Business verifications</string>
+    <string name="admin_reports_title">Reports</string>
+    <string name="admin_moderation_title">Moderation queue</string>
+    <string name="admin_users_title">Users</string>
+    <string name="admin_content_title">Content</string>
+    <string name="admin_audit_log_title">Audit log</string>
+    <string name="admin_metrics_title">Operational metrics</string>
+    <string name="admin_config_title">Configuration</string>
+
+    <string name="admin_access_denied_title">Admin access required</string>
+    <string name="admin_access_denied_message">Your account doesn\'t have permission to view this section.</string>
+
+    <string name="admin_maintenance_title">Down for maintenance</string>
+    <string name="admin_maintenance_retry_action">Try again</string>
+    <string name="admin_maintenance_help_action">Get help</string>
+
+    <string name="admin_required_update_title">Update required</string>
+    <string name="admin_required_update_message">This version of LocalBuzz is no longer supported. Please update to continue.</string>
+    <string name="admin_required_update_play_store_action">Open Play Store</string>
+    <string name="admin_required_update_retry_action">Check again</string>
+
+    <string name="admin_self_suspension_confirm_title">Suspend your own account?</string>
+    <string name="admin_self_suspension_confirm_message">You\'re about to suspend the admin account you\'re currently signed in with. This is unusual — confirm you really mean to do this.</string>
+</resources>

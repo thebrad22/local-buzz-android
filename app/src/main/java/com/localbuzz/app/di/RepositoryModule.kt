@@ -1,12 +1,20 @@
 package com.localbuzz.app.di
 
+import com.localbuzz.app.data.local.AndroidHomeLocationStore
+import com.localbuzz.app.data.local.AndroidOnboardingDraftStore
+import com.localbuzz.app.data.local.HomeLocationStore
+import com.localbuzz.app.data.local.OnboardingDraftStore
+import com.localbuzz.app.data.repository.AndroidGeocoderRepository
+import com.localbuzz.app.data.repository.AndroidLocationRepository
 import com.localbuzz.app.data.repository.AppConfigRepositoryImpl
 import com.localbuzz.app.data.repository.BlockRepositoryImpl
 import com.localbuzz.app.data.repository.BusinessRepositoryImpl
 import com.localbuzz.app.data.repository.BuzzRepositoryImpl
+import com.localbuzz.app.data.repository.EngagementRepositoryImpl
 import com.localbuzz.app.data.repository.EntitlementMirrorRepositoryImpl
 import com.localbuzz.app.data.repository.EventRepositoryImpl
 import com.localbuzz.app.data.repository.FcmTokenRepositoryImpl
+import com.localbuzz.app.data.repository.FirebaseProfileImageRepositoryImpl
 import com.localbuzz.app.data.repository.NotificationRepositoryImpl
 import com.localbuzz.app.data.repository.PublicProfileRepositoryImpl
 import com.localbuzz.app.data.repository.ReportRepositoryImpl
@@ -18,10 +26,14 @@ import com.localbuzz.app.domain.repository.AppConfigRepository
 import com.localbuzz.app.domain.repository.BlockRepository
 import com.localbuzz.app.domain.repository.BusinessRepository
 import com.localbuzz.app.domain.repository.BuzzRepository
+import com.localbuzz.app.domain.repository.EngagementRepository
 import com.localbuzz.app.domain.repository.EntitlementMirrorRepository
 import com.localbuzz.app.domain.repository.EventRepository
 import com.localbuzz.app.domain.repository.FcmTokenRepository
+import com.localbuzz.app.domain.repository.GeocodingRepository
+import com.localbuzz.app.domain.repository.LocationRepository
 import com.localbuzz.app.domain.repository.NotificationRepository
+import com.localbuzz.app.domain.repository.ProfileImageRepository
 import com.localbuzz.app.domain.repository.PublicProfileRepository
 import com.localbuzz.app.domain.repository.ReportRepository
 import com.localbuzz.app.domain.repository.SavedItemRepository
@@ -94,4 +106,28 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAppConfigRepository(impl: AppConfigRepositoryImpl): AppConfigRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLocationRepository(impl: AndroidLocationRepository): LocationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindGeocodingRepository(impl: AndroidGeocoderRepository): GeocodingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindProfileImageRepository(impl: FirebaseProfileImageRepositoryImpl): ProfileImageRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOnboardingDraftStore(impl: AndroidOnboardingDraftStore): OnboardingDraftStore
+
+    @Binds
+    @Singleton
+    abstract fun bindHomeLocationStore(impl: AndroidHomeLocationStore): HomeLocationStore
+
+    @Binds
+    @Singleton
+    abstract fun bindEngagementRepository(impl: EngagementRepositoryImpl): EngagementRepository
 }

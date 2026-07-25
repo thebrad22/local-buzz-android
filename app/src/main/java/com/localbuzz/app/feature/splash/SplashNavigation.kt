@@ -30,11 +30,7 @@ fun NavGraphBuilder.splashScreen(navController: NavHostController) {
                     AppStartDestination.VERIFY_EMAIL -> AuthRoutes.VerifyEmail
                     AppStartDestination.ONBOARDING -> OnboardingRoutes.Graph
                     AppStartDestination.MAIN -> MainRoutes.Graph
-                    // AccountStatus.UNKNOWN never resolves here (see
-                    // AuthAppStartStateRepository — UNKNOWN falls through to
-                    // the onboarding/main branch), so SUSPENDED is a safe,
-                    // honest default label rather than a reachable no-op case.
-                    AppStartDestination.ACCOUNT_STATUS -> AccountStatusRoute(AccountStatus.SUSPENDED.value)
+                    AppStartDestination.ACCOUNT_STATUS -> AccountStatusRoute
                     AppStartDestination.DELETION_PENDING -> DeletionPendingRoute
                 }
                 navController.navigate(target) {

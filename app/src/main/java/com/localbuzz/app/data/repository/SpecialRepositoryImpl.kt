@@ -7,17 +7,24 @@ import com.localbuzz.app.core.firebase.FirebaseAvailability
 import com.localbuzz.app.data.datasource.firestore.FirestorePaths
 import com.localbuzz.app.data.datasource.firestore.GeoQueryExecutor
 import com.localbuzz.app.data.datasource.firestore.firestoreCall
+import com.localbuzz.app.data.datasource.firestore.firestoreObserve
+import com.localbuzz.app.data.datasource.firestore.snapshotFlow
 import com.localbuzz.app.data.dto.SpecialDto
 import com.localbuzz.app.data.mapper.specialCreateMap
 import com.localbuzz.app.data.mapper.specialPublishMap
 import com.localbuzz.app.data.mapper.toDomain
 import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.model.Address
+import com.localbuzz.app.domain.model.CachedValue
 import com.localbuzz.app.domain.model.GeoLocation
+import com.localbuzz.app.domain.model.NearbyMatch
+import com.localbuzz.app.domain.model.NearbyQueryPage
 import com.localbuzz.app.domain.model.Special
 import com.localbuzz.app.domain.model.SpecialStatus
 import com.localbuzz.app.domain.repository.SpecialRepository
 import dagger.Lazy
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.time.Instant
 import javax.inject.Inject
@@ -32,6 +39,12 @@ class SpecialRepositoryImpl @Inject constructor(
         firestoreCall(firebaseAvailability, dispatcherProvider) {
             val snapshot = firestoreLazy.get().document(FirestorePaths.specialDoc(specialId)).get().await()
             snapshot.toObject(SpecialDto::class.java)!!.toDomain()
+        }
+
+    override fun observeSpecial(specialId: String): Flow<DomainResult<CachedValue<Special>>> =
+        firestoreObserve(firebaseAvailability) {
+            firestoreLazy.get().document(FirestorePaths.specialDoc(specialId)).snapshotFlow()
+                .map { snapshot -> CachedValue(snapshot.toObject(SpecialDto::class.java)!!.toDomain(), snapshot.metadata.isFromCache) }
         }
 
     override suspend fun createSpecial(
@@ -80,10 +93,46 @@ class SpecialRepositoryImpl @Inject constructor(
         centerLatitude: Double,
         centerLongitude: Double,
         radiusMiles: Double,
-    ): DomainResult<List<Special>> = firestoreCall(firebaseAvailability, dispatcherProvider) {
+        limit: Int,
+    ): DomainResult<NearbyQueryPage<Special>> = firestoreCall(firebaseAvailability, dispatcherProvider) {
         val collection = firestoreLazy.get().collection(FirestorePaths.SPECIALS)
         val applyFilters: (Query) -> Query = { query -> query.whereEqualTo("status", SpecialStatus.PUBLISHED.value) }
-        val documents = GeoQueryExecutor.queryWithinRadius(collection, applyFilters, centerLatitude, centerLongitude, radiusMiles)
-        documents.mapNotNull { it.toObject(SpecialDto::class.java)?.toDomain() }
+        val page = GeoQueryExecutor.queryWithinRadius(collection, applyFilters, centerLatitude, centerLongitude, radiusMiles, limit)
+        val matches = page.matches.mapNotNull { match ->
+            match.document.toObject(SpecialDto::class.java)?.toDomain()?.let { NearbyMatch(it, match.distanceMiles) }
+        }
+        NearbyQueryPage(matches, page.isFromCache)
     }
+
+    override suspend fun getSimilarSpecials(
+        specialId: String,
+        centerLatitude: Double,
+        centerLongitude: Double,
+        radiusMiles: Double,
+        limit: Int,
+    ): DomainResult<List<NearbyMatch<Special>>> = firestoreCall(firebaseAvailability, dispatcherProvider) {
+        val collection = firestoreLazy.get().collection(FirestorePaths.SPECIALS)
+        val applyFilters: (Query) -> Query = { query -> query.whereEqualTo("status", SpecialStatus.PUBLISHED.value) }
+        val page = GeoQueryExecutor.queryWithinRadius(collection, applyFilters, centerLatitude, centerLongitude, radiusMiles, limit + 1)
+        val now = Instant.now()
+        page.matches
+            .asSequence()
+            .filter { it.document.id != specialId }
+            .mapNotNull { match -> match.document.toObject(SpecialDto::class.java)?.toDomain()?.let { NearbyMatch(it, match.distanceMiles) } }
+            .filter { it.item.expiresAt.isAfter(now) }
+            .take(limit)
+            .toList()
+    }
+
+    override suspend fun getPublishedSpecialsForBusiness(businessId: String, limit: Int): DomainResult<List<Special>> =
+        firestoreCall(firebaseAvailability, dispatcherProvider) {
+            val snapshot = firestoreLazy.get().collection(FirestorePaths.SPECIALS)
+                .whereEqualTo("businessId", businessId)
+                .whereEqualTo("status", SpecialStatus.PUBLISHED.value)
+                .orderBy("expiresAt")
+                .limit(limit.toLong())
+                .get()
+                .await()
+            snapshot.documents.mapNotNull { it.toObject(SpecialDto::class.java)?.toDomain() }
+        }
 }

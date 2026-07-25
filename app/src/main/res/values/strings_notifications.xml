@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Notifications-specific strings (Notifications chunk). Most of this
+  feature's screen copy is inline in Compose, matching this codebase's
+  established convention (see `strings_buzz.xml`'s doc comment — no other
+  feature routes UI copy through resources either). These are the strings
+  that specifically need a real @string resource rather than an inline
+  Compose literal: Android's NotificationChannel name/description are read
+  by the OS notification-settings UI outside any Compose tree, so they must
+  be string resources for localization to work at all.
+-->
+<resources>
+    <string name="notif_channel_event_reminders_name">Event reminders</string>
+    <string name="notif_channel_event_reminders_description">Reminders for events you\'ve saved</string>
+
+    <string name="notif_channel_event_updates_name">Event changes</string>
+    <string name="notif_channel_event_updates_description">Updates when a saved event changes or is cancelled</string>
+
+    <string name="notif_channel_specials_name">Expiring specials</string>
+    <string name="notif_channel_specials_description">Alerts when a saved special is about to expire</string>
+
+    <string name="notif_channel_weekend_recommendations_name">Weekend recommendations</string>
+    <string name="notif_channel_weekend_recommendations_description">Suggestions for things to do this weekend</string>
+
+    <string name="notif_channel_buzz_name">Buzz</string>
+    <string name="notif_channel_buzz_description">Replies and reactions on your Buzz messages</string>
+
+    <string name="notif_channel_business_updates_name">Business updates</string>
+    <string name="notif_channel_business_updates_description">Verification status and post-expiration alerts for your business</string>
+
+    <string name="notif_channel_trip_reminders_name">Trip reminders</string>
+    <string name="notif_channel_trip_reminders_description">Reminders for upcoming trip items</string>
+
+    <string name="notif_channel_account_security_name">Account and security</string>
+    <string name="notif_channel_account_security_description">Data export readiness and account deletion updates</string>
+</resources>

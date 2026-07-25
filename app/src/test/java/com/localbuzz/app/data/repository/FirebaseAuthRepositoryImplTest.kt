@@ -2,24 +2,16 @@ package com.localbuzz.app.data.repository
 
 import com.google.common.truth.Truth.assertThat
 import com.google.firebase.auth.FirebaseAuth
-import com.localbuzz.app.core.common.DispatcherProvider
 import com.localbuzz.app.core.firebase.FakeFirebaseAvailability
 import com.localbuzz.app.domain.error.DomainError
 import com.localbuzz.app.domain.error.DomainResult
 import dagger.Lazy
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
-
-private class FakeDispatcherProvider(dispatcher: CoroutineDispatcher) : DispatcherProvider {
-    override val io: CoroutineDispatcher = dispatcher
-    override val default: CoroutineDispatcher = dispatcher
-    override val main: CoroutineDispatcher = dispatcher
-}
 
 class FirebaseAuthRepositoryImplTest {
 

@@ -104,6 +104,18 @@ describe("businesses/{businessId}", () => {
     const db = testEnv.authenticatedContext("someone-else").firestore();
     await assertFails(db.collection("businesses").doc("biz-1").get());
   });
+
+  it("an unrelated user cannot read an inactive business", async () => {
+    await seedBusiness("biz-1", { ...validBusinessCreate("owner-1"), status: "inactive" });
+    const db = testEnv.authenticatedContext("someone-else").firestore();
+    await assertFails(db.collection("businesses").doc("biz-1").get());
+  });
+
+  it("an unauthenticated (public) user can read an active business", async () => {
+    await seedBusiness("biz-1", { ...validBusinessCreate("owner-1"), status: "active" });
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertSucceeds(db.collection("businesses").doc("biz-1").get());
+  });
 });
 
 describe("businessVerificationRequests/{requestId}", () => {

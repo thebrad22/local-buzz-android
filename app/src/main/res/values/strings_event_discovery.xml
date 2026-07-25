@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gemini Event Discovery-specific strings. Matches this codebase's existing
+  convention (see strings_trips.xml) — most of this feature's copy stays
+  inline in Compose; these four are centralized because they're this
+  chunk's brief's own mandated, exact user-facing wording, each duplicated
+  across more than one screen (results card + detail screen).
+-->
+<resources>
+    <string name="discovery_status_source_confirmed">Date confirmed by source</string>
+    <string name="discovery_status_partial_information">Some details could not be verified</string>
+    <string name="discovery_status_low_confidence">Some details could not be verified. Verify details before traveling or buying tickets.</string>
+    <string name="discovery_information_from_source">Information from source</string>
+    <string name="discovery_verify_before_traveling">Verify details before traveling or buying tickets.</string>
+</resources>

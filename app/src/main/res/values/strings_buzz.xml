@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Buzz-specific strings (Chunk C). Most of this feature's copy is still
+  inline in Compose, matching this codebase's existing convention (no
+  other feature routes UI copy through resources either — see BUZZ.md).
+  These are the few strings worth centralizing for localization-readiness:
+  moderation-visible rejection/queue copy and the paywall's headline, since
+  those are the strings most likely to need review/translation independent
+  of layout code.
+-->
+<resources>
+    <string name="buzz_pro_gate_title">Join the conversation with LocalBuzz Pro</string>
+    <string name="buzz_pro_gate_description">The Buzz is real-time, local community chat — replies, reactions, and channel access are part of LocalBuzz Pro.</string>
+    <string name="buzz_no_channel_title">No LocalBuzz channel near you yet</string>
+    <string name="buzz_no_channel_description">We haven\'t opened a Buzz channel in your area yet. Check back soon.</string>
+    <string name="buzz_message_hidden">This message was hidden by automated moderation.</string>
+    <string name="buzz_message_removed_notice">This message was removed for violating community guidelines.</string>
+    <string name="buzz_slow_mode_countdown">Slow mode: wait %1$ds before sending again</string>
+    <string name="buzz_offline_banner">You\'re offline — messages will send when reconnected</string>
+    <string name="buzz_reconnecting_banner">Reconnecting…</string>
+</resources>

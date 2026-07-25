@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gemini itinerary-optimization strings. Kept in a dedicated file (like
+  `strings_trips.xml`) rather than the shared `strings.xml`, matching this
+  chunk's own file-ownership boundary.
+-->
+<resources>
+    <string name="gemini_optimize_preferences_title">Optimize with Gemini</string>
+    <string name="gemini_optimize_preferences_pace">Pace</string>
+    <string name="gemini_optimize_preferences_transport_mode">Transportation</string>
+    <string name="gemini_optimize_preferences_max_activities">Maximum activities per day</string>
+    <string name="gemini_optimize_preferences_max_activities_none">No limit</string>
+    <string name="gemini_optimize_preferences_minimize_travel">Minimize travel between stops</string>
+    <string name="gemini_optimize_preferences_preserve_fixed">Fixed items always keep their time and place</string>
+    <string name="gemini_optimize_preferences_interests">Prioritize interests</string>
+    <string name="gemini_optimize_preferences_budget">Budget sensitivity</string>
+    <string name="gemini_optimize_preferences_start_day">Start of day</string>
+    <string name="gemini_optimize_preferences_end_day">End of day</string>
+    <string name="gemini_optimize_preferences_meal_spacing">Meal breaks</string>
+    <string name="gemini_optimize_preferences_notes_label">Anything else to keep in mind? (optional)</string>
+    <string name="gemini_optimize_preferences_generate">Generate Proposal</string>
+    <string name="gemini_optimize_preferences_use_basic">Use Basic Optimization instead</string>
+
+    <string name="gemini_optimize_day_edge_early_start">Early start</string>
+    <string name="gemini_optimize_day_edge_standard">Standard</string>
+    <string name="gemini_optimize_day_edge_late_start">Late start</string>
+    <string name="gemini_optimize_meal_spacing_frequent">Frequent breaks</string>
+    <string name="gemini_optimize_meal_spacing_standard">Standard</string>
+    <string name="gemini_optimize_meal_spacing_minimal">Minimal breaks</string>
+    <string name="gemini_optimize_budget_not_sensitive">Not sensitive</string>
+    <string name="gemini_optimize_budget_conscious">Budget-conscious</string>
+    <string name="gemini_optimize_budget_splurge">Splurge OK</string>
+
+    <string name="gemini_optimize_proposal_title">Gemini Proposal</string>
+    <string name="gemini_optimize_proposal_basic_title">Basic Optimization Proposal</string>
+    <string name="gemini_optimize_proposal_loading">Asking Gemini for a better plan…</string>
+    <string name="gemini_optimize_proposal_error_title">Couldn\'t generate a proposal</string>
+    <string name="gemini_optimize_proposal_fallback_notice">Gemini wasn\'t available, so this is a Basic Optimization proposal instead.</string>
+    <string name="gemini_optimize_proposal_moved">Moved</string>
+    <string name="gemini_optimize_proposal_unchanged">Unchanged</string>
+    <string name="gemini_optimize_proposal_conflicts_resolved">Conflicts resolved</string>
+    <string name="gemini_optimize_proposal_conflicts_remaining">Conflicts remaining</string>
+    <string name="gemini_optimize_proposal_alternatives">Optional alternatives</string>
+    <string name="gemini_optimize_proposal_alternatives_disclaimer">Suggestions only — not verified and never added to your trip automatically.</string>
+    <string name="gemini_optimize_proposal_limitations">Limitations</string>
+    <string name="gemini_optimize_proposal_apply_all">Apply All</string>
+    <string name="gemini_optimize_proposal_select_changes">Select Changes</string>
+    <string name="gemini_optimize_proposal_apply_selected">Apply Selected</string>
+    <string name="gemini_optimize_proposal_cancel">Cancel</string>
+    <string name="gemini_optimize_proposal_retry">Retry</string>
+    <string name="gemini_optimize_proposal_use_basic">Use Basic Optimization</string>
+    <string name="gemini_optimize_proposal_undo">Undo</string>
+    <string name="gemini_optimize_proposal_applied">Applied — your itinerary has been updated.</string>
+    <string name="gemini_optimize_proposal_stale">This trip changed since the proposal was generated. Regenerate to continue.</string>
+    <string name="gemini_optimize_proposal_quota_exceeded">You\'ve reached today\'s Gemini optimization limit.</string>
+    <string name="gemini_optimize_proposal_no_changes">No changes proposed — the itinerary is already in good shape.</string>
+</resources>

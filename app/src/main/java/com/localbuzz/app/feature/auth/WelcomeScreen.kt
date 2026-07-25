@@ -2,6 +2,7 @@ package com.localbuzz.app.feature.auth
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -12,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +30,8 @@ import com.localbuzz.app.core.designsystem.theme.LocalBuzzTheme
 fun WelcomeScreen(
     onCreateAccount: () -> Unit,
     onSignIn: () -> Unit,
+    onOpenTerms: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -62,6 +66,11 @@ fun WelcomeScreen(
         PrimaryButton(text = "Create account", onClick = onCreateAccount)
         Spacer(Modifier.height(LocalBuzzDimens.space12))
         SecondaryButton(text = "Sign in", onClick = onSignIn)
+        Spacer(Modifier.height(LocalBuzzDimens.space16))
+        Row(horizontalArrangement = Arrangement.Center) {
+            TextButton(onClick = onOpenTerms) { Text("Terms of Service") }
+            TextButton(onClick = onOpenPrivacy) { Text("Privacy Policy") }
+        }
     }
 }
 
@@ -69,6 +78,6 @@ fun WelcomeScreen(
 @Composable
 private fun WelcomeScreenPreview() {
     LocalBuzzTheme {
-        WelcomeScreen(onCreateAccount = {}, onSignIn = {})
+        WelcomeScreen(onCreateAccount = {}, onSignIn = {}, onOpenTerms = {}, onOpenPrivacy = {})
     }
 }

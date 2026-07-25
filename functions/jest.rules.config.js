@@ -9,7 +9,32 @@ module.exports = {
   preset: "ts-jest",
   testEnvironment: "node",
   rootDir: ".",
-  roots: ["<rootDir>/test/rules"],
+  // `test/eventDiscovery` added by the Gemini Event Discovery chunk: its
+  // handler touches Firestore directly (trip lookup, cache, quota) the same
+  // way `recordEngagement`/`provisionUserProfile` do, so its Firestore-
+  // dependent tests need the same live-emulator environment `test/rules`
+  // already gets, even though `discoverExternalEventsHandler` bypasses
+  // rules via the Admin SDK rather than exercising them. This file isn't in
+  // that chunk's own file-ownership list, but nothing else needs the
+  // exclusion this narrow, additive change carries (see
+  // `feature/trips/discovery/FEATURE_STATUS.md`).
+  //
+  // `test/notifications` added by the Notifications & FCM chunk, same
+  // reasoning: every notification-sending handler writes/reads Firestore
+  // directly via the Admin SDK (dedup writes, preference reads, token
+  // reads/deletes) and needs the real Firestore emulator, not a mocked one.
+  // Also not in that chunk's own file-ownership list — same narrow,
+  // additive precedent as `test/eventDiscovery` above (see
+  // `feature/notifications/FEATURE_STATUS.md`).
+  //
+  // `test/account` added by the Account/Settings/Privacy chunk, same
+  // reasoning again: data-export and account-deletion handlers write/read
+  // Firestore and Storage directly via the Admin SDK (and `processAccountDeletion`
+  // also touches the Auth emulator — see the `,auth` addition to
+  // `package.json`'s `test:rules` script). Not in this chunk's own
+  // file-ownership list either — same narrow, additive precedent as the two
+  // entries above (see `feature/account/FEATURE_STATUS.md`).
+  roots: ["<rootDir>/test/rules", "<rootDir>/test/eventDiscovery", "<rootDir>/test/notifications", "<rootDir>/test/account"],
   testMatch: ["**/*.test.ts"],
   testTimeout: 30000,
   // Each test file's beforeAll creates its own rules-test environment

@@ -7,6 +7,8 @@ import com.localbuzz.app.core.firebase.FirebaseAvailability
 import com.localbuzz.app.data.datasource.firestore.FirestorePaths
 import com.localbuzz.app.data.datasource.firestore.GeoQueryExecutor
 import com.localbuzz.app.data.datasource.firestore.firestoreCall
+import com.localbuzz.app.data.datasource.firestore.firestoreObserve
+import com.localbuzz.app.data.datasource.firestore.snapshotFlow
 import com.localbuzz.app.data.dto.EventDto
 import com.localbuzz.app.data.mapper.eventCancelMap
 import com.localbuzz.app.data.mapper.eventCreateMap
@@ -14,13 +16,18 @@ import com.localbuzz.app.data.mapper.eventPublishMap
 import com.localbuzz.app.data.mapper.toDomain
 import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.model.Address
+import com.localbuzz.app.domain.model.CachedValue
 import com.localbuzz.app.domain.model.Cost
 import com.localbuzz.app.domain.model.Event
 import com.localbuzz.app.domain.model.EventCategory
 import com.localbuzz.app.domain.model.EventStatus
 import com.localbuzz.app.domain.model.GeoLocation
+import com.localbuzz.app.domain.model.NearbyMatch
+import com.localbuzz.app.domain.model.NearbyQueryPage
 import com.localbuzz.app.domain.repository.EventRepository
 import dagger.Lazy
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.time.Instant
 import javax.inject.Inject
@@ -35,6 +42,12 @@ class EventRepositoryImpl @Inject constructor(
         firestoreCall(firebaseAvailability, dispatcherProvider) {
             val snapshot = firestoreLazy.get().document(FirestorePaths.eventDoc(eventId)).get().await()
             snapshot.toObject(EventDto::class.java)!!.toDomain()
+        }
+
+    override fun observeEvent(eventId: String): Flow<DomainResult<CachedValue<Event>>> =
+        firestoreObserve(firebaseAvailability) {
+            firestoreLazy.get().document(FirestorePaths.eventDoc(eventId)).snapshotFlow()
+                .map { snapshot -> CachedValue(snapshot.toObject(EventDto::class.java)!!.toDomain(), snapshot.metadata.isFromCache) }
         }
 
     override suspend fun createEvent(
@@ -86,10 +99,54 @@ class EventRepositoryImpl @Inject constructor(
         centerLatitude: Double,
         centerLongitude: Double,
         radiusMiles: Double,
-    ): DomainResult<List<Event>> = firestoreCall(firebaseAvailability, dispatcherProvider) {
+        category: EventCategory?,
+        limit: Int,
+    ): DomainResult<NearbyQueryPage<Event>> = firestoreCall(firebaseAvailability, dispatcherProvider) {
         val collection = firestoreLazy.get().collection(FirestorePaths.EVENTS)
-        val applyFilters: (Query) -> Query = { query -> query.whereEqualTo("status", EventStatus.PUBLISHED.value) }
-        val documents = GeoQueryExecutor.queryWithinRadius(collection, applyFilters, centerLatitude, centerLongitude, radiusMiles)
-        documents.mapNotNull { it.toObject(EventDto::class.java)?.toDomain() }
+        val applyFilters: (Query) -> Query = { query ->
+            val statusFiltered = query.whereEqualTo("status", EventStatus.PUBLISHED.value)
+            if (category != null) statusFiltered.whereEqualTo("category", category.value) else statusFiltered
+        }
+        val page = GeoQueryExecutor.queryWithinRadius(collection, applyFilters, centerLatitude, centerLongitude, radiusMiles, limit)
+        val matches = page.matches.mapNotNull { match ->
+            match.document.toObject(EventDto::class.java)?.toDomain()?.let { NearbyMatch(it, match.distanceMiles) }
+        }
+        NearbyQueryPage(matches, page.isFromCache)
     }
+
+    override suspend fun getSimilarEvents(
+        eventId: String,
+        category: EventCategory,
+        centerLatitude: Double,
+        centerLongitude: Double,
+        radiusMiles: Double,
+        limit: Int,
+    ): DomainResult<List<NearbyMatch<Event>>> = firestoreCall(firebaseAvailability, dispatcherProvider) {
+        val collection = firestoreLazy.get().collection(FirestorePaths.EVENTS)
+        val applyFilters: (Query) -> Query = { query ->
+            query.whereEqualTo("status", EventStatus.PUBLISHED.value).whereEqualTo("category", category.value)
+        }
+        // Over-fetch by the excluded item so dropping the current event still leaves up to `limit` results.
+        val page = GeoQueryExecutor.queryWithinRadius(collection, applyFilters, centerLatitude, centerLongitude, radiusMiles, limit + 1)
+        val now = Instant.now()
+        page.matches
+            .asSequence()
+            .filter { it.document.id != eventId }
+            .mapNotNull { match -> match.document.toObject(EventDto::class.java)?.toDomain()?.let { NearbyMatch(it, match.distanceMiles) } }
+            .filter { it.item.startAt.isAfter(now) }
+            .take(limit)
+            .toList()
+    }
+
+    override suspend fun getPublishedEventsForBusiness(businessId: String, limit: Int): DomainResult<List<Event>> =
+        firestoreCall(firebaseAvailability, dispatcherProvider) {
+            val snapshot = firestoreLazy.get().collection(FirestorePaths.EVENTS)
+                .whereEqualTo("businessId", businessId)
+                .whereEqualTo("status", EventStatus.PUBLISHED.value)
+                .orderBy("startAt")
+                .limit(limit.toLong())
+                .get()
+                .await()
+            snapshot.documents.mapNotNull { it.toObject(EventDto::class.java)?.toDomain() }
+        }
 }

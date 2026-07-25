@@ -37,7 +37,13 @@ appConfig/{documentId}
 externalSearchCache/{cacheId}          — server-only
 aiUsage/{uid}/days/{yyyyMMdd}          — server-write, owner-read
 moderationQueue/{itemId}               — server-only write, moderator read
-analyticsDaily/{documentId}            — server-only write, admin read
+analyticsDaily/{entityType}_{entityId}_{yyyyMMdd}   — server-only write, admin read
+                                        (Chunk 6: `recordEngagement` is the sole writer)
+analyticsDedup/{idempotencyKey}        — server-only (deny-by-default fallback;
+                                        Chunk 6, `recordEngagement`'s per-hour
+                                        detail_view dedup)
+engagementRateLimits/{uid}_{yyyyMMddHHmm} — server-only (deny-by-default fallback;
+                                        Chunk 6, `recordEngagement`'s 60/min rate limit)
 adminAuditLogs/{logId}                 — server-only, admin read
 feedback/{feedbackId}                  — owner create/read, admin read
 dataExportRequests/{requestId}         — owner create/read, server processing
@@ -48,9 +54,9 @@ accountDeletionRequests/{requestId}    — owner create/read, server processing
 
 | Collection | Owner-scoped? | Publicly readable? | Client-writable fields | Server/admin-only fields |
 |---|---|---|---|---|
-| `users/{uid}` | Yes (uid) | No | displayName, photoUrl, onboardingComplete, email, lastActiveAt | roles, accountStatus, isBusinessOwner |
+| `users/{uid}` | Yes (uid) | No | displayName, photoUrl, onboardingComplete, email, lastActiveAt (update only — see Chunk 4 note below) | roles, accountStatus, isBusinessOwner, **document creation** |
 | `users/{uid}/private/profile` | Yes (uid) | No | everything (owner) | — |
-| `publicProfiles/{uid}` | Yes (uid) | Any signed-in user | displayName, photoUrl, bio, approximateAreaLabel | supporterBadge |
+| `publicProfiles/{uid}` | Yes (uid) | Any signed-in user | displayName, photoUrl, bio, approximateAreaLabel (update only) | supporterBadge, **document creation** |
 | `businesses/{businessId}` | Owner/managers | Active businesses only | profile fields (name, description, contact, hours, images...) | verificationStatus, verificationMethod, managerUids, status→suspended |
 | `businessVerificationRequests/{requestId}` | Requester (create/read) | No | create fields only | status transitions, reviewerUid, reviewReason |
 | `events/{eventId}` | Owner/managing business | Published only | most profile fields | sourceType/sourceUrl/sourceName/sourceConfidence, verificationStatus, sponsored, popularityScore |
@@ -84,12 +90,26 @@ Radius queries (`BusinessRepository.queryActiveBusinessesNear`, `EventRepository
 
 1. Validate center coordinates and radius.
 2. `Geohash.queryBounds()` returns up to 9 `[start, end)` prefix ranges covering the 3×3 geohash-cell neighborhood around the center (see that file's doc comment for why this is a neighbor-cell approach rather than GeoFire's bit-merged ranges — simpler, still correct, just not range-count-optimal).
-3. Run one Firestore query per bound concurrently (`status == X && geohash >= start && geohash < end`).
+3. Run one Firestore query per bound concurrently, each capped with `.limit(limit)` (`status == X [&& category == Y] && geohash >= start && geohash < end`).
 4. Merge results across bounds, deduplicating by document ID (`GeoDistance.mergeUniqueById`).
 5. Compute exact Haversine distance for each result; drop anything actually outside the radius (a geohash-range match is always a *superset* of the true answer — this step is mandatory, never optional).
-6. Sort by distance ascending.
+6. Sort by distance ascending, truncate to `limit`.
 
-**Pagination limitation**: this fetches every matching document across the bounded cells and sorts in memory — there's no Firestore cursor over "distance from a point," since Firestore itself doesn't support that natively. Large-radius, high-density queries should narrow the radius or add filters (category, date range) rather than relying on this for deep pagination. Documented in `GeoQueryExecutor.kt`.
+Each repository method returns `DomainResult<NearbyQueryPage<T>>` (Chunk 5,
+`domain/model/NearbyMatch.kt`) — a list of `NearbyMatch<T>` (the entity plus
+its exact distance in miles) and `isFromCache` (true if any bounded query
+was answered from Firestore's local persistence cache rather than the live
+server, used by Home's offline/stale banner — see `HOME_FEED.md` §7).
+
+**Pagination strategy** (Chunk 5, see `HOME_FEED.md` §8 for the full
+writeup): each bounded query is capped with `.limit`, so a call never scans
+a whole collection — but there is still no persistent cursor over "distance
+from a point," since Firestore itself doesn't support that natively and a
+per-bound cursor can't be composed into one coherent page boundary once
+results from different bounds are interleaved by distance. Callers needing
+"load more" re-fetch with a larger `limit` (a fresh bounded re-fetch, not an
+incremental cursor) or — as Home does — keep the already-fetched batch in
+memory and reveal more of it locally.
 
 ## 5. Denormalization
 
@@ -146,11 +166,12 @@ See `firestore.indexes.json` for the actual index definitions. Mapping:
 
 | Query | Index | Status |
 |---|---|---|
-| Active businesses within radius, filtered by status | `businesses`: status + geohash (+ category) | **Implemented** — `BusinessRepository.queryActiveBusinessesNear` (the 3-field `status+category+geohash` index also serves the simpler 2-field `status+geohash` shape as an index prefix) |
-| Published events within radius | `events`: status + geohash (+ startAt) | **Implemented** — `EventRepository.queryPublishedEventsNear` |
-| Published specials within radius | `specials`: status + geohash (+ expiresAt) | **Implemented** — `SpecialRepository.queryPublishedSpecialsNear` |
-| Events by status + date, optionally by category/city/business/sponsored | `events`: 6 composite indexes (status+startAt, status+category+startAt, status+city+startAt, status+geohash+startAt, businessId+status+startAt, sponsored+status+startAt) | **Planned** — these support Home/Explore's upcoming-events-sorted-by-date query shapes; the Kotlin repository method for "list upcoming events sorted by date" isn't built yet (out of scope for this foundational chunk), but the indexes are added now per this chunk's explicit brief |
-| Specials by status + expiry, optionally by city/business | `specials`: 3 additional composite indexes | **Planned**, same rationale |
+| Active businesses within radius, filtered by status only (no category chip) | `businesses`: status + geohash | **Implemented** (Chunk 5) — `BusinessRepository.queryActiveBusinessesNear`. Added in Chunk 5: the existing 3-field `status+category+geohash` index does **not** serve this 2-field shape — a composite index only serves a query whose filtered fields form a literal *prefix* of the index, and this query skips the middle field (`category`), which isn't the same as omitting a trailing one. This was a latent gap since Chunk 3 (the query shape existed in code; nothing exercised it against a real index-checking environment until Home's Chunk 5 queries did) — corrected in `firestore.indexes.json`, see `HOME_FEED.md` §11. |
+| Active businesses within radius, filtered by status + category chip | `businesses`: status + category + geohash | **Implemented** — `BusinessRepository.queryActiveBusinessesNear` with a category filter (Home's category chips, `HOME_FEED.md`) |
+| Published events within radius, optionally by category chip | `events`: status + geohash (+ startAt); status + category + geohash (+ startAt) | **Implemented** (Chunk 5) — `EventRepository.queryPublishedEventsNear`. Today/Weekend date-window filtering happens in memory over this same fetch, not as a further Firestore filter — see `HOME_FEED.md` §2/§9 for why. |
+| Published specials within radius | `specials`: status + geohash (+ expiresAt) | **Implemented** — `SpecialRepository.queryPublishedSpecialsNear`. Active-window (`startsAt`/`expiresAt`) filtering happens in memory, same reasoning as events. |
+| Events by status + date, optionally by city/business/sponsored | `events`: status+startAt, status+city+startAt, businessId+status+startAt, sponsored+status+startAt | **Planned** — Explore's upcoming-events-sorted-by-date query shapes; not built yet |
+| Specials by status + expiry, optionally by city/business | `specials`: 2 additional composite indexes | **Planned**, same rationale |
 | Businesses by status+city+name, ownerUid+status, managerUids+status | `businesses`: 3 additional composite indexes | **Planned** — "My Businesses" list and directory browsing |
 | Buzz messages: moderator queue across all channels | `messages` (COLLECTION_GROUP): moderationStatus + createdAt | **Planned** — no moderator UI exists yet |
 | Trips: owner's trips sorted by date | `trips`: ownerUid+startDate, ownerUid+status+startDate | **Planned** — Trips list screen |
@@ -223,3 +244,78 @@ radius-query case, business-owner analytics reads, moderator queues, Gemini/
 AI usage tracking consumption, and any Storage upload flow (no feature
 screens exist yet to drive one). These arrive with the chunks that build the
 screens that need them.
+
+## 12. Chunk 4 changes — trusted provisioning, onboarding completion, profile images
+
+- **`users/{uid}` and `publicProfiles/{uid}` creation is client-side,
+  validated by rules.** Account/public-profile documents are created by
+  `UserRepositoryImpl.provisionUserIfMissing`, invoked by the Android app
+  immediately after email registration succeeds and after every Google
+  sign-in (idempotent — safe to call when the documents already exist).
+  Both collections' `firestore.rules` `create` rule pins every privileged
+  field to its only safe value. Update rules are unchanged. This was
+  originally a trusted `provisionUserProfile` Cloud Function callable
+  (`create: if false` in rules) — reverted to a validated client-side
+  create since this project runs on the Spark plan (no Cloud Functions).
+  See `AUTH_SETUP.md` and `SECURITY.md` §1.1, and
+  `functions/src/functions/provisionUserProfile.ts` (kept, unused, for a
+  future Blaze upgrade).
+- **Onboarding completion is one client-side Firestore transaction**
+  (`UserRepository.completeOnboarding`, `UserRepositoryImpl.kt`), not a new
+  Cloud Function — a transaction (not just a batch) so it can read
+  `users/{uid}/private/profile` first and only include create-only fields
+  (`schemaVersion`, `createdAt`) the first time that document is written,
+  never re-stamping `createdAt` on a retry. Touches three documents
+  atomically: `private/profile` (upsert), `publicProfiles/{uid}` (update),
+  `users/{uid}.onboardingComplete = true` (update, last). Safe to retry —
+  re-running with the same input re-applies the same field values rather
+  than duplicating anything.
+- **Profile images** (`users/{uid}/profile/{uuid}.jpg`) — no rules change
+  needed; that Storage path was already owner-writable from Chunk 3.
+  `FirebaseProfileImageRepositoryImpl` compresses to JPEG client-side before
+  upload (two-pass sampled decode + iterative quality reduction to stay
+  under the existing 5 MB cap), which also strips EXIF metadata as a side
+  effect of re-encoding through `Bitmap.compress`.
+
+## 13. Chunk 6 changes — readable cancelled/expired content, reports create-rule fix, engagement analytics
+
+- **`events`/`specials` read rules widened** so saved items stay reachable
+  after they're no longer active, rather than becoming a permission error:
+  `events` now accepts `status in ['published', 'cancelled', 'expired']`
+  (was `status == 'published'` only); `specials` now accepts
+  `status in ['published', 'expired']`. `draft`/`unpublished`/`removed`
+  remain owner/manager/admin-only, unchanged. Of the three strategies this
+  file previously flagged (keep-readable, a trusted callable, or a
+  duplicated snapshot on `SavedItem`), this chunk chose keep-readable — the
+  project can't deploy a callable on its current Spark plan, and a
+  duplicated snapshot means keeping fields in sync for a case two loosened
+  read gates already solve. **Businesses are explicitly excluded** —
+  suspended/inactive/deleted businesses stay unreadable, per `APP_SPEC.md`'s
+  ban on showing suspended/deleted business content publicly; a saved
+  business that's later suspended surfaces as unavailable to the client
+  instead. See `DETAIL_SCREENS.md` §10.
+- **`reports/{reportId}`'s `create` rule now pins `assignedModeratorUid`/
+  `resolution` to `null`** — found while writing this chunk's rules tests,
+  not by review: the previous rule checked `reporterUid`/`status`/
+  `entityType`/`reason` but never restricted those two fields, so nothing
+  stopped a reporter from pre-filling their own report as already-triaged.
+  A `details` field (nullable, ≤2000 chars) was also added to the create
+  payload.
+- **`analyticsDaily` gains a real writer**: `recordEngagement`
+  (`functions/src/functions/analytics/recordEngagement.ts`) is the sole
+  writer of `analyticsDaily/{entityType}_{entityId}_{yyyyMMdd}` — the
+  collection existed in this schema since Chunk 3 as a server-only-write
+  placeholder; Chunk 6 is the first chunk to actually populate it, via one
+  `FieldValue.increment(1)` per action-type counter (no UID list, no
+  per-event log). Two new server-only collections back it:
+  `analyticsDedup/{idempotencyKey}` (per-hour `detail_view` dedup) and
+  `engagementRateLimits/{uid}_{yyyyMMddHHmm}` (60 calls/minute per uid) —
+  neither has an explicit `firestore.rules` match block, so both fall
+  through to the deny-by-default fallback, which is correct since only the
+  trusted Function (Admin SDK, bypasses rules entirely) ever touches them.
+  **Not deployed in this environment** — see `ENGAGEMENT_ANALYTICS.md` §3
+  for why (Spark-plan Cloud Functions constraint, same as
+  `provisionUserProfile`).
+- No new Firestore indexes were needed this chunk — Business detail's
+  content-tab queries and Event/Special's similar-content queries all reuse
+  composite indexes already present since Chunk 3/5.

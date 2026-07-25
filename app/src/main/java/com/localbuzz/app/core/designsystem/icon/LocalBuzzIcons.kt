@@ -4,13 +4,32 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Luggage
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
@@ -41,4 +60,27 @@ object LocalBuzzIcons {
     val Error = Icons.Filled.ErrorOutline
     val Offline = Icons.Filled.WifiOff
     val EmptyInbox = Icons.Filled.Inbox
+
+    // Discovery-card icons (Home feed cards, Chunk 5).
+    val Saved = Icons.Filled.Bookmark
+    val Unsaved = Icons.Filled.BookmarkBorder
+    val Share = Icons.Filled.Share
+    val Directions = Icons.Filled.Directions
+    val Verified = Icons.Filled.Verified
+    val Call = Icons.Filled.Call
+    val Website = Icons.Filled.Language
+    val Cancelled = Icons.Filled.EventBusy
+    val Report = Icons.Filled.Flag
+    val OverflowMenu = Icons.Filled.MoreVert
+    val Distance = Icons.Filled.LocationOn
+
+    // Detail-screen icons (Chunk 6).
+    val Calendar = Icons.Filled.CalendarToday
+    val Ticket = Icons.Filled.ConfirmationNumber
+    val Copy = Icons.Filled.ContentCopy
+    val Source = Icons.Filled.OpenInNew
+    val Coupon = Icons.Filled.LocalOffer
+    val Business = Icons.Filled.Storefront
+    val Hours = Icons.Filled.Schedule
+    val Unavailable = Icons.Filled.HelpOutline
 }

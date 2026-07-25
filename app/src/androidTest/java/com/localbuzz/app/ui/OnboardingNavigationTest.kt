@@ -19,9 +19,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** Location is the only mandatory onboarding step (PROJECT_STATE.md decision
- * #9) — Continue stays disabled there until a location is entered, and every
- * other step can proceed immediately. */
+/**
+ * Name and Location are the two mandatory decision points (APP_SPEC.md):
+ * Continue on Name/Photo stays disabled until a display name is entered
+ * (no "skip" concept for the name itself, only the photo); Continue on
+ * Location stays disabled until a location is resolved one way or another —
+ * "Set location later" is used here rather than search/current-location to
+ * keep this test deterministic and network-independent.
+ */
 @HiltAndroidTest
 @RunWith(JUnit4::class)
 class OnboardingNavigationTest {
@@ -46,24 +51,29 @@ class OnboardingNavigationTest {
     }
 
     @Test
-    fun continueMovesFromNamePhotoToLocation() {
+    fun continueIsDisabledOnNamePhotoUntilADisplayNameIsEntered() {
         composeRule.onNodeWithText("What should we call you?").assertExists()
+        composeRule.onNodeWithText("Continue").assertIsNotEnabled()
+
+        composeRule.onNodeWithText("Display name").performTextInput("Alex")
         composeRule.onNodeWithText("Continue").performClick()
         composeRule.onNodeWithText("Where are you exploring from?").assertExists()
     }
 
     @Test
-    fun continueIsDisabledOnLocationUntilFilledIn() {
+    fun continueIsDisabledOnLocationUntilResolved() {
+        composeRule.onNodeWithText("Display name").performTextInput("Alex")
         composeRule.onNodeWithText("Continue").performClick()
         composeRule.onNodeWithText("Continue").assertIsNotEnabled()
 
-        composeRule.onNodeWithText("City or ZIP code").performTextInput("Austin, TX")
+        composeRule.onNodeWithText("Set location later").performClick()
         composeRule.onNodeWithText("Continue").performClick()
         composeRule.onNodeWithText("How far should we look?").assertExists()
     }
 
     @Test
     fun backReturnsToThePreviousStep() {
+        composeRule.onNodeWithText("Display name").performTextInput("Alex")
         composeRule.onNodeWithText("Continue").performClick()
         composeRule.onNodeWithText("Where are you exploring from?").assertExists()
 

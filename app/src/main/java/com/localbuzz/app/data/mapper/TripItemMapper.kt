@@ -103,3 +103,44 @@ fun tripItemCreateMap(
         "updatedAt" to FieldValue.serverTimestamp(),
     )
 }
+
+/**
+ * Update-map for an existing item — deliberately narrower than
+ * [tripItemCreateMap]: never touches `type`/`eventId`/`externalEventSnapshot`/
+ * `sourceType`/`sourceUrl`/`sourceName`/`verificationStatus`/`sortOrder`
+ * (those are set once at creation, or — for `sortOrder` — only ever changed
+ * via [com.localbuzz.app.domain.repository.TripRepository.batchUpdateSortOrders]).
+ */
+fun tripItemUpdateMap(
+    title: String,
+    date: LocalDate?,
+    startTime: String?,
+    endTime: String?,
+    timezone: String?,
+    venueName: String?,
+    address: Address?,
+    geo: GeoLocation?,
+    costLabel: String?,
+    notes: String?,
+    isFixed: Boolean,
+): Map<String, Any?> {
+    require(title.isNotBlank() && title.length <= TripItem.MAX_TITLE_LENGTH) {
+        "title must be 1..${TripItem.MAX_TITLE_LENGTH} characters"
+    }
+    require((notes?.length ?: 0) <= TripItem.MAX_NOTES_LENGTH) { "notes must be at most ${TripItem.MAX_NOTES_LENGTH} characters" }
+
+    return mapOf(
+        "title" to title,
+        "date" to date?.toString(),
+        "startTime" to startTime,
+        "endTime" to endTime,
+        "timezone" to timezone,
+        "venueName" to venueName,
+        "address" to address?.toWriteMap(),
+        "geo" to geo?.toGeoPoint(),
+        "costLabel" to costLabel,
+        "notes" to notes,
+        "isFixed" to isFixed,
+        "updatedAt" to FieldValue.serverTimestamp(),
+    )
+}

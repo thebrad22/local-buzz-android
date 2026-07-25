@@ -2,6 +2,7 @@ package com.localbuzz.app.feature.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.localbuzz.app.core.auth.SessionCoordinator
 import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +24,7 @@ import javax.inject.Inject
 @HiltViewModel
 class VerifyEmailViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val sessionCoordinator: SessionCoordinator,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -87,7 +89,7 @@ class VerifyEmailViewModel @Inject constructor(
 
     private fun signOut() {
         viewModelScope.launch {
-            authRepository.signOut()
+            sessionCoordinator.signOut()
             _uiState.update { it.copy(didSignOut = true) }
         }
     }

@@ -79,3 +79,47 @@ fun tripCreateMap(
         "updatedAt" to FieldValue.serverTimestamp(),
     )
 }
+
+/** Same validation as [tripCreateMap], minus the fields that are never re-set on update (`ownerUid`, `schemaVersion`, `createdAt`). */
+fun tripUpdateMap(
+    name: String,
+    destinationLabel: String?,
+    destinationGeo: GeoLocation?,
+    destinationGeohash: String?,
+    destinationCity: String?,
+    destinationState: String?,
+    destinationCountry: String?,
+    timezone: String?,
+    startDate: LocalDate,
+    endDate: LocalDate,
+    interests: List<String>,
+    travelerType: String?,
+    budget: String?,
+    pace: TripPace,
+    transportMode: TransportMode,
+    status: TripStatus,
+): Map<String, Any?> {
+    require(name.isNotBlank() && name.length <= Trip.MAX_NAME_LENGTH) { "name must be 1..${Trip.MAX_NAME_LENGTH} characters" }
+    require(!endDate.isBefore(startDate)) { "endDate must be on or after startDate" }
+    require(interests.size <= Trip.MAX_INTERESTS) { "interests must have at most ${Trip.MAX_INTERESTS} entries" }
+
+    return mapOf(
+        "name" to name,
+        "destinationLabel" to destinationLabel,
+        "destinationGeo" to destinationGeo?.toGeoPoint(),
+        "destinationGeohash" to destinationGeohash,
+        "destinationCity" to destinationCity,
+        "destinationState" to destinationState,
+        "destinationCountry" to destinationCountry,
+        "timezone" to timezone,
+        "startDate" to startDate.toString(),
+        "endDate" to endDate.toString(),
+        "interests" to interests,
+        "travelerType" to travelerType,
+        "budget" to budget,
+        "pace" to pace.value,
+        "transportMode" to transportMode.value,
+        "status" to status.value,
+        "updatedAt" to FieldValue.serverTimestamp(),
+    )
+}

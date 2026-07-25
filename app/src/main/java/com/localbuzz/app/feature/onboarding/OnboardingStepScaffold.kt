@@ -32,8 +32,8 @@ fun OnboardingStepScaffold(
     onBack: () -> Unit,
     onContinue: () -> Unit,
     continueEnabled: Boolean,
-    continueLabel: String = "Continue",
     modifier: Modifier = Modifier,
+    continueLabel: String = "Continue",
     content: @Composable () -> Unit,
 ) {
     Scaffold(modifier = modifier) { padding ->

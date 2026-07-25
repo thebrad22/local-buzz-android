@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Trips-specific strings (Chunk D). Matches this codebase's existing
+  convention (see strings_buzz.xml) — most of this feature's copy stays
+  inline in Compose; these are the few strings worth centralizing for
+  localization-readiness: the mandatory "Basic Optimization" labeling
+  (APP_SPEC.md/this chunk's brief — must never read "Gemini optimization"),
+  and copy that's duplicated across more than one screen.
+-->
+<resources>
+    <string name="trips_basic_optimization_title">Basic Optimization</string>
+    <string name="trips_basic_optimization_description">Fixed items keep their place; only flexible items may be reordered. Nothing is applied until you accept.</string>
+    <string name="trips_find_events_title">Find Events</string>
+    <string name="trips_external_search_not_configured">External event search isn\'t set up yet. For now, you can add LocalBuzz\'s own events, or add items manually.</string>
+    <string name="trips_map_setup_required_title">Map setup required</string>
+    <string name="trips_map_setup_required_description">This build doesn\'t have a Google Maps API key configured yet. Use the list view to see your itinerary\'s locations in the meantime.</string>
+    <string name="trips_offline_banner">You\'re offline — showing saved trip data</string>
+    <string name="trips_fixed_item_description">Fixed items never move during Basic Optimization.</string>
+</resources>

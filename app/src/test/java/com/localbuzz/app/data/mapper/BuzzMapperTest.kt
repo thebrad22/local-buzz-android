@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.localbuzz.app.data.dto.BuzzChannelDto
 import com.localbuzz.app.data.dto.BuzzMessageDto
 import com.localbuzz.app.domain.model.BuzzChannelStatus
+import com.localbuzz.app.domain.model.BuzzReactionEmoji
 import com.localbuzz.app.domain.model.ModerationStatus
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -64,5 +65,41 @@ class BuzzMapperTest {
         assertThat(map["text"]).isNull()
         assertThat(map).doesNotContainKey("moderationStatus")
         assertThat(map).containsKey("deletedAt")
+    }
+
+    @Test
+    fun `message create map preserves a valid same-channel reply reference`() {
+        val map = buzzMessageCreateMap(authorUid = "uid-1", text = "reply text", imageUrl = null, replyToMessageId = "msg-root")
+        assertThat(map["replyToMessageId"]).isEqualTo("msg-root")
+    }
+
+    @Test
+    fun `reaction create map stores the emoji and a server timestamp, nothing else`() {
+        val map = buzzReactionCreateMap(BuzzReactionEmoji.HEART)
+        assertThat(map["emoji"]).isEqualTo("❤️")
+        assertThat(map).containsKey("createdAt")
+        assertThat(map.keys).containsExactly("emoji", "createdAt")
+    }
+
+    @Test
+    fun `a reaction document's id (the reacting uid) is trusted over any stored uid field`() {
+        val snapshot = fakeReactionSnapshot(id = "user-42", emoji = "👍")
+        val reaction = snapshot.toBuzzReactionOrNull()
+        assertThat(reaction?.uid).isEqualTo("user-42")
+        assertThat(reaction?.emoji).isEqualTo(BuzzReactionEmoji.THUMBS_UP)
+    }
+
+    @Test
+    fun `a reaction document with an unrecognized emoji maps to null rather than a fake entry`() {
+        val snapshot = fakeReactionSnapshot(id = "user-42", emoji = "not-an-approved-emoji")
+        assertThat(snapshot.toBuzzReactionOrNull()).isNull()
+    }
+
+    private fun fakeReactionSnapshot(id: String, emoji: String?): com.google.firebase.firestore.DocumentSnapshot {
+        val snapshot = org.mockito.kotlin.mock<com.google.firebase.firestore.DocumentSnapshot>()
+        org.mockito.kotlin.whenever(snapshot.id).thenReturn(id)
+        org.mockito.kotlin.whenever(snapshot.getString("emoji")).thenReturn(emoji)
+        org.mockito.kotlin.whenever(snapshot.getTimestamp("createdAt")).thenReturn(null)
+        return snapshot
     }
 }

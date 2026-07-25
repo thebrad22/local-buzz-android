@@ -70,4 +70,28 @@ class TripItemMapperTest {
             )
         }
     }
+
+    @Test
+    fun `update map never touches type, eventId, sourceType, verificationStatus, or sortOrder`() {
+        val map = tripItemUpdateMap(
+            title = "Dinner", date = null, startTime = null, endTime = null, timezone = null,
+            venueName = null, address = null, geo = null, costLabel = null, notes = null, isFixed = true,
+        )
+        assertThat(map).doesNotContainKey("type")
+        assertThat(map).doesNotContainKey("eventId")
+        assertThat(map).doesNotContainKey("sourceType")
+        assertThat(map).doesNotContainKey("verificationStatus")
+        assertThat(map).doesNotContainKey("sortOrder")
+        assertThat(map["isFixed"]).isEqualTo(true)
+    }
+
+    @Test
+    fun `update map rejects a blank title`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            tripItemUpdateMap(
+                title = "   ", date = null, startTime = null, endTime = null, timezone = null,
+                venueName = null, address = null, geo = null, costLabel = null, notes = null, isFixed = false,
+            )
+        }
+    }
 }

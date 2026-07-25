@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Explore-specific strings, kept in their own file per this chunk's file-
+  ownership boundary (feature/explore/ only) rather than added to the shared
+  app/src/main/res/values/strings.xml — see EXPLORE.md.
+-->
+<resources>
+    <!-- Top bars / navigation -->
+    <string name="explore_title">Explore</string>
+    <string name="explore_results_title_default">Results</string>
+    <string name="explore_results_title_query">"%1$s"</string>
+    <string name="explore_filters_title">Filters</string>
+    <string name="explore_map_title">Map</string>
+    <string name="explore_destination_title">Choose a location</string>
+    <string name="explore_choose_location">Choose a location</string>
+
+    <!-- Search -->
+    <string name="explore_search_label">Search</string>
+    <string name="explore_search_placeholder">Events, businesses, categories…</string>
+    <string name="explore_search_action">Search</string>
+
+    <!-- Recent / suggested -->
+    <string name="explore_recent_searches">Recent searches</string>
+    <string name="explore_clear_recent_searches">Clear</string>
+    <string name="explore_remove_recent_search">Remove \"%1$s\" from recent searches</string>
+    <string name="explore_suggested_categories">Suggested categories</string>
+    <string name="explore_trending_nearby">Trending nearby</string>
+    <string name="explore_trending_empty">Nothing trending near you yet.</string>
+
+    <!-- Shortcuts -->
+    <string name="explore_shortcut_today">Today</string>
+    <string name="explore_shortcut_tomorrow">Tomorrow</string>
+    <string name="explore_shortcut_weekend">This weekend</string>
+    <string name="explore_shortcut_free">Free events</string>
+    <string name="explore_shortcut_family">Family activities</string>
+
+    <!-- Results header -->
+    <plurals name="explore_result_count">
+        <item quantity="one">%1$d result near %2$s</item>
+        <item quantity="other">%1$d results near %2$s</item>
+    </plurals>
+    <string name="explore_sort_content_description">Sort: %1$s</string>
+    <string name="explore_filters_content_description">Filters</string>
+    <string name="explore_map_view_content_description">Map view</string>
+    <string name="explore_load_more">Load more</string>
+
+    <!-- Empty / error / offline -->
+    <string name="explore_no_results_title">No results found</string>
+    <string name="explore_no_results_description">Try broadening your radius, clearing filters, or changing your date range.</string>
+    <string name="explore_clear_filters_action">Clear filters</string>
+    <string name="explore_offline_cached">You\'re offline — showing saved results.</string>
+    <string name="explore_offline_no_cache">You\'re offline. Reconnect to see trending nearby.</string>
+    <string name="explore_offline_map">You\'re offline. Map results may be out of date.</string>
+
+    <!-- Filters screen -->
+    <string name="explore_filters_show_me">Show me</string>
+    <string name="explore_filters_date">Date</string>
+    <string name="explore_filters_distance">Distance</string>
+    <string name="explore_filters_price">Price</string>
+    <string name="explore_filters_more">More filters</string>
+    <string name="explore_filters_family_friendly">Family friendly</string>
+    <string name="explore_filters_verified_only">Verified only</string>
+    <string name="explore_filters_include_source_backed">Include source-backed listings</string>
+    <string name="explore_filters_open_now">Open now</string>
+    <string name="explore_filters_clear_all">Clear all</string>
+    <string name="explore_filters_apply">Apply filters</string>
+    <string name="explore_filters_date_any">Any date</string>
+    <string name="explore_filters_date_today">Today</string>
+    <string name="explore_filters_date_tomorrow">Tomorrow</string>
+    <string name="explore_filters_date_weekend">This weekend</string>
+    <string name="explore_filters_date_custom">Custom range</string>
+    <string name="explore_filters_price_any">Any</string>
+    <string name="explore_filters_price_free">Free</string>
+    <string name="explore_filters_price_under_25">Under $25</string>
+    <string name="explore_filters_price_under_50">Under $50</string>
+    <string name="explore_filters_price_custom">Custom range</string>
+    <string name="explore_filters_distance_custom">Custom</string>
+
+    <!-- Map -->
+    <string name="explore_map_switch_to_list">List</string>
+    <string name="explore_map_search_this_area">Search this area</string>
+    <string name="explore_map_recenter">Recenter</string>
+    <string name="explore_map_setup_required_title">Map setup required</string>
+    <string name="explore_map_setup_required_description">A Google Maps API key isn\'t configured yet for this build. List mode still works.</string>
+    <string name="explore_map_switch_to_list_action">Switch to list</string>
+    <string name="explore_map_empty_title">Nothing to show on the map</string>
+    <string name="explore_map_empty_description">Try broadening your radius or clearing filters.</string>
+    <string name="explore_map_view_details">View details</string>
+
+    <!-- Destination -->
+    <string name="explore_destination_search_label">Search city or ZIP</string>
+    <string name="explore_destination_use_current">Use current location</string>
+    <string name="explore_destination_locating">Locating…</string>
+    <string name="explore_destination_recent">Recent destinations</string>
+    <string name="explore_destination_manual_entry">Enter a location manually</string>
+    <string name="explore_destination_manual_city">City</string>
+    <string name="explore_destination_manual_state">State / region (optional)</string>
+    <string name="explore_destination_manual_country">Country</string>
+    <string name="explore_destination_manual_postal_code">Postal code (optional)</string>
+    <string name="explore_destination_use_this_location">Use this location</string>
+    <string name="explore_destination_back_to_default">Back to my default</string>
+    <string name="explore_destination_set_as_default">Set as default</string>
+</resources>

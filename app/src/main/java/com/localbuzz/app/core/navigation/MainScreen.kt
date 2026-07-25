@@ -20,7 +20,11 @@ import com.localbuzz.app.feature.account.accountScreen
 import com.localbuzz.app.feature.business.businessScreens
 import com.localbuzz.app.feature.buzz.buzzScreen
 import com.localbuzz.app.feature.debug.debugInfoScreen
+import com.localbuzz.app.feature.details.business.businessDetailScreen
+import com.localbuzz.app.feature.details.event.eventDetailScreen
 import com.localbuzz.app.feature.details.placeholderScreen
+import com.localbuzz.app.feature.details.report.reportScreen
+import com.localbuzz.app.feature.details.special.specialDetailScreen
 import com.localbuzz.app.feature.explore.exploreScreen
 import com.localbuzz.app.feature.home.homeScreen
 import com.localbuzz.app.feature.saved.savedItemsScreen
@@ -34,7 +38,7 @@ import com.localbuzz.app.feature.trips.tripsScreens
  * own [NavHostController] so it never re-enters Splash/Auth/Onboarding.
  */
 @Composable
-fun MainScreen() {
+fun MainScreen(onSignedOut: () -> Unit) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -64,12 +68,17 @@ fun MainScreen() {
             accountScreen(
                 navController = navController,
                 onNavigateToMyTrips = { navController.navigateToTopLevel(TopLevelDestination.TRIPS) },
+                onSignedOut = onSignedOut,
             )
             businessScreens(navController)
             subscriptionScreen(navController)
             savedItemsScreen(navController)
             debugInfoScreen(navController)
             placeholderScreen(navController)
+            eventDetailScreen(navController)
+            specialDetailScreen(navController)
+            businessDetailScreen(navController)
+            reportScreen(navController)
         }
     }
 }

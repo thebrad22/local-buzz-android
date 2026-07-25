@@ -120,4 +120,69 @@ describe("events/{eventId}", () => {
       db.collection("events").doc("evt-1").set({ ...validEventCreate("owner-1", "biz-1"), sponsored: true }),
     );
   });
+
+  it("a removed event is not publicly readable", async () => {
+    await seedBusiness("biz-1", "owner-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("events").doc("evt-1").set({
+        ...validEventCreate("owner-1", "biz-1"),
+        status: "removed",
+      });
+    });
+
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertFails(db.collection("events").doc("evt-1").get());
+  });
+
+  it("a cancelled event remains publicly readable (Chunk 6 — saved cancelled events must stay reachable)", async () => {
+    await seedBusiness("biz-1", "owner-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("events").doc("evt-1").set({
+        ...validEventCreate("owner-1", "biz-1"),
+        status: "cancelled",
+      });
+    });
+
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertSucceeds(db.collection("events").doc("evt-1").get());
+  });
+
+  it("an expired event remains publicly readable (Chunk 6 — same reasoning as cancelled)", async () => {
+    await seedBusiness("biz-1", "owner-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("events").doc("evt-1").set({
+        ...validEventCreate("owner-1", "biz-1"),
+        status: "expired",
+      });
+    });
+
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertSucceeds(db.collection("events").doc("evt-1").get());
+  });
+
+  it("an unpublished event is still not publicly readable (only published/cancelled/expired are)", async () => {
+    await seedBusiness("biz-1", "owner-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("events").doc("evt-1").set({
+        ...validEventCreate("owner-1", "biz-1"),
+        status: "unpublished",
+      });
+    });
+
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertFails(db.collection("events").doc("evt-1").get());
+  });
+
+  it("the owning business's controller can still read a removed event", async () => {
+    await seedBusiness("biz-1", "owner-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("events").doc("evt-1").set({
+        ...validEventCreate("owner-1", "biz-1"),
+        status: "removed",
+      });
+    });
+
+    const db = testEnv.authenticatedContext("owner-1").firestore();
+    await assertSucceeds(db.collection("events").doc("evt-1").get());
+  });
 });

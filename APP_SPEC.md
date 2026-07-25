@@ -167,6 +167,16 @@ into Main without re-running onboarding for existing users.
   labeled "Sponsored" — never mixed in without the label, never more than one
   per rail.
 
+**Implemented (Chunk 5)** — see [`HOME_FEED.md`](HOME_FEED.md) for the query
+strategy, the deterministic ranking formula, the exact "This Weekend"
+definition (Friday 17:00 through Sunday 23:59:59 in the active location's
+timezone), the sponsored-placement policy, the pagination strategy, and
+known limitations. Full Event/Special/Business detail screens
+**(implemented, Chunk 6)** — see [`DETAIL_SCREENS.md`](DETAIL_SCREENS.md)
+for availability states, verification/source display, similar-content
+sections, saved-item management, and Android action intents; card taps now
+route to the real detail screens rather than a placeholder shell.
+
 ### 4.2 Explore
 
 - **Search field** pinned near top, persistent across list/map toggle.

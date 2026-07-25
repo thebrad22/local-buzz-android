@@ -93,4 +93,51 @@ describe("specials/{specialId}", () => {
     const db = testEnv.unauthenticatedContext().firestore();
     await assertSucceeds(db.collection("specials").doc("spc-1").get());
   });
+
+  it("a removed special is not publicly readable", async () => {
+    await seedBusiness("biz-1", "owner-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("specials").doc("spc-1").set({
+        ...validSpecialCreate("owner-1", "biz-1"),
+        status: "removed",
+      });
+    });
+
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertFails(db.collection("specials").doc("spc-1").get());
+  });
+
+  it("an expired special remains publicly readable (Chunk 6 — saved expired specials must stay reachable)", async () => {
+    await seedBusiness("biz-1", "owner-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("specials").doc("spc-1").set({
+        ...validSpecialCreate("owner-1", "biz-1"),
+        status: "expired",
+      });
+    });
+
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertSucceeds(db.collection("specials").doc("spc-1").get());
+  });
+
+  it("an unpublished special is still not publicly readable (only published/expired are)", async () => {
+    await seedBusiness("biz-1", "owner-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("specials").doc("spc-1").set({
+        ...validSpecialCreate("owner-1", "biz-1"),
+        status: "unpublished",
+      });
+    });
+
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertFails(db.collection("specials").doc("spc-1").get());
+  });
+
+  it("rejects creating a special with sponsored=true", async () => {
+    await seedBusiness("biz-1", "owner-1");
+    const db = testEnv.authenticatedContext("owner-1").firestore();
+    await assertFails(
+      db.collection("specials").doc("spc-1").set({ ...validSpecialCreate("owner-1", "biz-1"), sponsored: true }),
+    );
+  });
 });

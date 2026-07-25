@@ -48,16 +48,18 @@ Once that file exists, `app/build.gradle.kts` automatically applies the
 Google Services and Crashlytics Gradle plugins (see the conditional block at
 the top of that file) — no other Gradle change is needed.
 
-### Authentication providers (prepared, not required yet)
+### Authentication providers
 
-The app is not wired up to sign in yet — the authentication chunk does that.
-When it does, these are the providers to enable in
+Chunk 4 implements real sign-in — enable both providers in
 **Build → Authentication → Sign-in method**:
 
 - **Email/Password**
 - **Google**
 
-Nothing needs to be enabled for this chunk to work.
+See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the full walkthrough (enabling both
+providers, registering signing fingerprints, the OAuth consent screen, and
+exactly how the Google Sign-In Web client ID reaches the Android app without
+ever being pasted into source code).
 
 ## 3. Firestore
 
@@ -73,6 +75,14 @@ No collections need to be created manually — `firestore.rules` and
 `scripts/deploy-backend.sh`. The full collection-specific data model (every
 collection, its security rules, and the composite indexes it needs) is
 documented in [`DATA_MODEL.md`](DATA_MODEL.md) and [`SECURITY.md`](SECURITY.md).
+
+**Chunk 5 (Home discovery feed) needs no new Console setup.** It added one
+Firestore composite index (`businesses`: `status+geohash`, deployed the same
+way as every other index) and no new Firebase product. Home's "current
+location" uses the Android runtime location permission (not a Firebase/
+Google Cloud Console item), and "Directions" uses a plain `geo:`/browser
+map `Intent` rather than an embedded Maps SDK view — no Google Maps API key
+is needed for anything built so far.
 
 ## 4. Storage
 

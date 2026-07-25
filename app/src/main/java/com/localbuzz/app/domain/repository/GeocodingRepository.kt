@@ -1,6 +1,7 @@
 package com.localbuzz.app.domain.repository
 
 import com.localbuzz.app.domain.error.DomainResult
+import com.localbuzz.app.domain.model.GeoLocation
 import com.localbuzz.app.domain.model.LocationSelection
 
 /**
@@ -25,4 +26,11 @@ interface GeocodingRepository {
         country: String,
         postalCode: String?,
     ): LocationSelection?
+
+    /** Best-effort reverse geocode of a device fix into a city/state/country
+     * label — used by [LocationRepository.getCurrentDeviceLocation] to turn
+     * raw coordinates into a human-readable [LocationSelection.label]. Never
+     * fails the overall device-location flow: returns null on any geocoder
+     * error rather than propagating one. */
+    suspend fun reverseGeocode(geo: GeoLocation): LocationSelection?
 }

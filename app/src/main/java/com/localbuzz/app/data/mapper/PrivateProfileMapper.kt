@@ -54,7 +54,9 @@ fun PrivateProfileDto.toDomain(uid: String): PrivateProfile = PrivateProfile(
  * Validated self-service update map for `users/{uid}/private/profile`.
  * Throws [IllegalArgumentException] for an out-of-range radius or an
  * oversized interests list — callers should validate before calling a
- * repository method, this is the last line of defense.
+ * repository method, this is the last line of defense. [dateOfBirth]/
+ * [gender] are only included when non-null, so a caller not touching
+ * Optional Details never accidentally clears them.
  */
 fun privateProfileUpdateMap(
     homeLocationLabel: String?,
@@ -67,6 +69,8 @@ fun privateProfileUpdateMap(
     searchRadiusMiles: Int,
     interests: List<String>,
     notificationPreferences: NotificationPreferences,
+    dateOfBirth: String? = null,
+    gender: String? = null,
 ): Map<String, Any?> {
     require(searchRadiusMiles in PrivateProfile.MIN_SEARCH_RADIUS_MILES..PrivateProfile.MAX_SEARCH_RADIUS_MILES) {
         "searchRadiusMiles must be ${PrivateProfile.MIN_SEARCH_RADIUS_MILES}..${PrivateProfile.MAX_SEARCH_RADIUS_MILES}"
@@ -75,19 +79,21 @@ fun privateProfileUpdateMap(
         "interests must have at most ${PrivateProfile.MAX_INTERESTS} entries"
     }
 
-    return mapOf(
-        "homeLocationLabel" to homeLocationLabel,
-        "homeGeo" to homeGeo?.toGeoPoint(),
-        "homeGeohash" to homeGeohash,
-        "homeCity" to homeCity,
-        "homeState" to homeState,
-        "homeCountry" to homeCountry,
-        "timezone" to timezone,
-        "searchRadiusMiles" to searchRadiusMiles,
-        "interests" to interests,
-        "notificationPreferences" to notificationPreferences.toWriteMap(),
-        "updatedAt" to FieldValue.serverTimestamp(),
-    )
+    return buildMap {
+        put("homeLocationLabel", homeLocationLabel)
+        put("homeGeo", homeGeo?.toGeoPoint())
+        put("homeGeohash", homeGeohash)
+        put("homeCity", homeCity)
+        put("homeState", homeState)
+        put("homeCountry", homeCountry)
+        put("timezone", timezone)
+        put("searchRadiusMiles", searchRadiusMiles)
+        put("interests", interests)
+        put("notificationPreferences", notificationPreferences.toWriteMap())
+        dateOfBirth?.let { put("dateOfBirth", it) }
+        gender?.let { put("gender", it) }
+        put("updatedAt", FieldValue.serverTimestamp())
+    }
 }
 
 fun privateProfileCreateMap(): Map<String, Any?> = mapOf(

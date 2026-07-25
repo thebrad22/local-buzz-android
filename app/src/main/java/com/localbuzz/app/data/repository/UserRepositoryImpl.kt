@@ -1,18 +1,20 @@
 package com.localbuzz.app.data.repository
 
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.firestore.SetOptions
 import com.localbuzz.app.core.common.DispatcherProvider
 import com.localbuzz.app.core.firebase.FirebaseAvailability
 import com.localbuzz.app.data.datasource.firestore.FirestorePaths
 import com.localbuzz.app.data.datasource.firestore.firestoreCall
 import com.localbuzz.app.data.datasource.firestore.firestoreObserve
 import com.localbuzz.app.data.datasource.firestore.snapshotFlow
-import com.localbuzz.app.data.datasource.functions.callableCall
 import com.localbuzz.app.data.dto.PrivateProfileDto
 import com.localbuzz.app.data.dto.UserAccountDto
 import com.localbuzz.app.data.mapper.privateProfileCreateMap
 import com.localbuzz.app.data.mapper.privateProfileUpdateMap
+import com.localbuzz.app.data.mapper.publicProfileCreateMap
+import com.localbuzz.app.data.mapper.publicProfileOnboardingCompletionMap
 import com.localbuzz.app.data.mapper.toDomain
 import com.localbuzz.app.data.mapper.userAccountCreateMap
 import com.localbuzz.app.data.mapper.userAccountSelfServiceUpdateMap
@@ -32,7 +34,7 @@ import javax.inject.Singleton
 class UserRepositoryImpl @Inject constructor(
     private val firebaseAvailability: FirebaseAvailability,
     private val firestoreLazy: Lazy<FirebaseFirestore>,
-    private val functionsLazy: Lazy<FirebaseFunctions>,
+    private val authLazy: Lazy<FirebaseAuth>,
     private val dispatcherProvider: DispatcherProvider,
 ) : com.localbuzz.app.domain.repository.UserRepository {
 
@@ -78,13 +80,29 @@ class UserRepositoryImpl @Inject constructor(
     }
 
     override suspend fun provisionUserIfMissing(displayName: String?): DomainResult<Unit> =
-        callableCall<Unit>(
-            firebaseAvailability = firebaseAvailability,
-            functionsLazy = functionsLazy,
-            dispatcherProvider = dispatcherProvider,
-            functionName = PROVISION_FUNCTION_NAME,
-            payload = mapOf("displayName" to displayName),
-        ) { }
+        firestoreCall(firebaseAvailability, dispatcherProvider) {
+            val uid = requireNotNull(authLazy.get().currentUser?.uid) {
+                "provisionUserIfMissing called without a signed-in user"
+            }
+            val email = authLazy.get().currentUser?.email
+            val db = firestoreLazy.get()
+            val userRef = db.document(FirestorePaths.userDoc(uid))
+            val publicRef = db.document(FirestorePaths.publicProfileDoc(uid))
+
+            db.runTransaction { transaction ->
+                // Both reads before either write — required within a transaction.
+                val userSnapshot = transaction.get(userRef)
+                val publicSnapshot = transaction.get(publicRef)
+
+                if (!userSnapshot.exists()) {
+                    transaction.set(userRef, userAccountCreateMap(email, displayName, photoUrl = null))
+                }
+                if (!publicSnapshot.exists()) {
+                    transaction.set(publicRef, publicProfileCreateMap(displayName, photoUrl = null))
+                }
+                null
+            }.await()
+        }
 
     override suspend fun updateLastActive(uid: String): DomainResult<Unit> {
         val now = System.currentTimeMillis()
@@ -132,17 +150,70 @@ class UserRepositoryImpl @Inject constructor(
         searchRadiusMiles: Int,
         interests: List<String>,
         notificationPreferences: NotificationPreferences,
+        dateOfBirth: String?,
+        gender: String?,
     ): DomainResult<Unit> = firestoreCall(firebaseAvailability, dispatcherProvider) {
         val updateMap = privateProfileUpdateMap(
             homeLocationLabel, homeGeo, homeGeohash, homeCity, homeState, homeCountry,
-            timezone, searchRadiusMiles, interests, notificationPreferences,
+            timezone, searchRadiusMiles, interests, notificationPreferences, dateOfBirth, gender,
         )
         firestoreLazy.get().document(FirestorePaths.privateProfileDoc(uid)).update(updateMap).await()
     }
 
-    private companion object {
-        const val PROVISION_FUNCTION_NAME = "provisionUserProfile"
+    override suspend fun completeOnboarding(
+        uid: String,
+        displayName: String,
+        photoUrl: String?,
+        homeLocationLabel: String?,
+        homeGeo: GeoLocation?,
+        homeGeohash: String?,
+        homeCity: String?,
+        homeState: String?,
+        homeCountry: String?,
+        timezone: String?,
+        searchRadiusMiles: Int,
+        interests: List<String>,
+        notificationPreferences: NotificationPreferences,
+        dateOfBirth: String?,
+        gender: String?,
+    ): DomainResult<Unit> = firestoreCall(firebaseAvailability, dispatcherProvider) {
+        val db = firestoreLazy.get()
+        val privateRef = db.document(FirestorePaths.privateProfileDoc(uid))
+        val publicRef = db.document(FirestorePaths.publicProfileDoc(uid))
+        val userRef = db.document(FirestorePaths.userDoc(uid))
 
+        db.runTransaction { transaction ->
+            // All reads must happen before any writes within a transaction.
+            val privateSnapshot = transaction.get(privateRef)
+
+            val privateFields = privateProfileUpdateMap(
+                homeLocationLabel, homeGeo, homeGeohash, homeCity, homeState, homeCountry,
+                timezone, searchRadiusMiles, interests, notificationPreferences, dateOfBirth, gender,
+            )
+            // Only include create-only fields the first time this document
+            // is written — a merge-set re-including createdAt on every
+            // retry would silently overwrite the original creation time.
+            val privateMap = if (privateSnapshot.exists()) {
+                privateFields
+            } else {
+                privateFields + mapOf(
+                    "schemaVersion" to PrivateProfileDto.CURRENT_SCHEMA_VERSION,
+                    "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                    "recentLocationLabels" to emptyList<String>(),
+                )
+            }
+
+            transaction.set(privateRef, privateMap, SetOptions.merge())
+            transaction.update(publicRef, publicProfileOnboardingCompletionMap(displayName, photoUrl, homeCity))
+            transaction.update(
+                userRef,
+                userAccountSelfServiceUpdateMap(displayName, photoUrl, onboardingComplete = true, touchLastActive = true),
+            )
+            null
+        }.await()
+    }
+
+    private companion object {
         // "No more than once every several hours" (APP_SPEC.md) — 4 hours
         // comfortably satisfies that without needing a persisted timestamp.
         const val LAST_ACTIVE_THROTTLE_MS = 4 * 60 * 60 * 1000L
