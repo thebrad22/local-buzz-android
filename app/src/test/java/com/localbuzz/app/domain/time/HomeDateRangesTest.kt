@@ -27,6 +27,20 @@ class HomeDateRangesTest {
     }
 
     @Test
+    fun `next 5 days range spans today through 4 days out in the given zone`() {
+        // 2026-07-24 is a Friday; 18:00 UTC is noon in Denver (MDT, UTC-6).
+        val clock = clockAt("2026-07-24T18:00:00Z")
+        val range = HomeDateRanges.next5DaysRange(clock, denver)
+
+        val expectedStart = Instant.parse("2026-07-24T06:00:00Z") // 2026-07-24T00:00 MDT
+        val expectedEndExclusiveBoundary = Instant.parse("2026-07-29T06:00:00Z") // 2026-07-29T00:00 MDT (start of day 5)
+
+        assertThat(range.start).isEqualTo(expectedStart)
+        assertThat(range.endInclusive).isLessThan(expectedEndExclusiveBoundary)
+        assertThat(range.endInclusive.plusNanos(1)).isEqualTo(expectedEndExclusiveBoundary)
+    }
+
+    @Test
     fun `weekend range on a Monday is the upcoming Friday through Sunday`() {
         // 2026-07-20 is a Monday.
         val clock = clockAt("2026-07-20T12:00:00Z")

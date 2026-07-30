@@ -29,8 +29,25 @@ object BusinessManagementRoutes {
     @Serializable
     data object BusinessList
 
+    /**
+     * The `prefill*` fields are set only when reached via "Claim this
+     * business" from `feature/business/discovery/BusinessDiscoveryDetailScreen.kt`
+     * -- see `RegisterBusinessPrefill.fromSavedStateHandle`. All default to
+     * `null` so every existing `navigate(RegisterBusiness())` call site (a
+     * normal, un-prefilled registration) is unaffected.
+     */
     @Serializable
-    data object RegisterBusiness
+    data class RegisterBusiness(
+        val prefillName: String? = null,
+        val prefillCategory: String? = null,
+        val prefillDescription: String? = null,
+        val prefillEmail: String? = null,
+        val prefillPhone: String? = null,
+        val prefillWebsiteUrl: String? = null,
+        val prefillAddressLine1: String? = null,
+        val prefillLatitude: Double? = null,
+        val prefillLongitude: Double? = null,
+    )
 
     @Serializable
     data class BusinessDashboard(val businessId: String)

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Business Discovery-specific strings. Matches strings_event_discovery.xml's
+  convention — most of this feature's copy stays inline in Compose; these
+  are centralized because they're duplicated across more than one screen
+  (results card + detail screen).
+-->
+<resources>
+    <string name="business_discovery_status_source_confirmed">Confirmed by source</string>
+    <string name="business_discovery_status_partial_information">Some details could not be verified</string>
+    <string name="business_discovery_status_low_confidence">Some details could not be verified. Verify details before visiting or claiming.</string>
+    <string name="business_discovery_information_from_source">Information from source</string>
+    <string name="business_discovery_verify_before_claiming">Verify details before visiting or claiming this business.</string>
+</resources>

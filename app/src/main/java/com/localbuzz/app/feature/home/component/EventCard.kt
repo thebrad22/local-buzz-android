@@ -28,6 +28,8 @@ import com.localbuzz.app.domain.model.EventStatus
 import com.localbuzz.app.feature.home.format.DistanceFormatter
 import com.localbuzz.app.feature.home.format.EventCostFormatter
 import com.localbuzz.app.feature.home.format.HomeDateTimeFormatter
+import com.localbuzz.app.feature.trips.discovery.discoveryAccent
+import com.localbuzz.app.feature.trips.discovery.discoveryIcon
 import java.time.Instant
 import java.time.ZoneId
 
@@ -76,7 +78,12 @@ fun EventCard(
     ) {
         Column {
             Box(modifier = Modifier.fillMaxWidth()) {
-                AsyncImageCard(contentDescription = event.title, imageUrl = event.imageUrl)
+                AsyncImageCard(
+                    contentDescription = event.title,
+                    imageUrl = event.imageUrl,
+                    placeholderIcon = event.category.discoveryIcon(),
+                    accent = event.category.discoveryAccent(),
+                )
                 DateBadge(
                     month = month,
                     day = day,

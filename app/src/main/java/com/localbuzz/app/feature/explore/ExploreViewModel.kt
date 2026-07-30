@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.localbuzz.app.core.firebase.AnalyticsLogger
+import com.localbuzz.app.data.datasource.eventdiscovery.LocationDiscoveryTrigger
 import com.localbuzz.app.data.datasource.explore.RecentSearchesStore
 import com.localbuzz.app.data.datasource.firestore.FirestorePaths
 import com.localbuzz.app.domain.error.DomainResult
@@ -55,6 +56,7 @@ class ExploreViewModel @Inject constructor(
     private val recentSearchesStore: RecentSearchesStore,
     private val searchAndFilterExploreResultsUseCase: SearchAndFilterExploreResultsUseCase,
     private val analyticsLogger: AnalyticsLogger,
+    private val locationDiscoveryTrigger: LocationDiscoveryTrigger,
     private val clock: Clock,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -200,6 +202,13 @@ class ExploreViewModel @Inject constructor(
         effectiveLocation = selection
         effectiveZone = selection?.timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
         _uiState.update { it.copy(activeTimezoneId = effectiveZone.id) }
+        triggerWeeklyDiscoveryIfNeeded(selection)
+    }
+
+    /** Fire-and-forget -- see [LocationDiscoveryTrigger]'s doc comment. Never awaited, never lets a slow/failed Gemini call delay or fail the destination-open flow that reaches here. */
+    private fun triggerWeeklyDiscoveryIfNeeded(selection: LocationSelection?) {
+        val geo = selection?.geo ?: return
+        viewModelScope.launch { locationDiscoveryTrigger.maybeTriggerWeeklyDiscovery(selection.label, geo) }
     }
 
     private suspend fun loadRecentSearches() {

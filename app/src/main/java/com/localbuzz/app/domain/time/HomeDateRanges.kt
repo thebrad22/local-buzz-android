@@ -7,7 +7,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Pure, `Clock`-injected date/timezone math for Home's "Happening Today" and
+ * Pure, `Clock`-injected date/timezone math for Home's "Happening Soon" and
  * "This Weekend" sections (`HOME_FEED.md`). Every function takes an explicit
  * [Clock]/[ZoneId] rather than reading the system clock/device timezone
  * directly, so tests can pin "now" and any timezone without Robolectric.
@@ -22,6 +22,16 @@ object HomeDateRanges {
     /** [00:00:00, 23:59:59.999999999] of "today" in [zone], per [clock]. */
     fun todayRange(clock: Clock, zone: ZoneId): ClosedRange<Instant> =
         dayRange(LocalDate.now(clock.withZone(zone)), zone)
+
+    /** [start-of-today, end-of-day 4 days from now] in [zone], per [clock] --
+     * a rolling 5-day window (today plus the next 4 days), used by Home's
+     * "Happening soon" section. */
+    fun next5DaysRange(clock: Clock, zone: ZoneId): ClosedRange<Instant> {
+        val today = LocalDate.now(clock.withZone(zone))
+        val start = today.atStartOfDay(zone).toInstant()
+        val end = today.plusDays(4).plusDays(1).atStartOfDay(zone).toInstant().minusNanos(1)
+        return start..end
+    }
 
     /**
      * "This weekend" = Friday 17:00 through Sunday 23:59:59 in [zone].

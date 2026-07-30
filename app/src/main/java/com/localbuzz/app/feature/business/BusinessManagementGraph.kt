@@ -31,7 +31,7 @@ fun NavGraphBuilder.businessGraph(
     composable<BusinessManagementRoutes.BusinessList> {
         MyBusinessesScreen(
             onNavigateBack = { navController.popBackStack() },
-            onRegisterBusiness = { navController.navigate(BusinessManagementRoutes.RegisterBusiness) },
+            onRegisterBusiness = { navController.navigate(BusinessManagementRoutes.RegisterBusiness()) },
             onManageBusiness = { businessId -> navController.navigate(BusinessManagementRoutes.BusinessDashboard(businessId)) },
         )
     }
@@ -41,7 +41,7 @@ fun NavGraphBuilder.businessGraph(
             onNavigateBack = { navController.popBackStack() },
             onFinished = { businessId ->
                 navController.navigate(BusinessManagementRoutes.BusinessDashboard(businessId)) {
-                    popUpTo(BusinessManagementRoutes.RegisterBusiness) { inclusive = true }
+                    popUpTo(BusinessManagementRoutes.RegisterBusiness()) { inclusive = true }
                 }
             },
         )

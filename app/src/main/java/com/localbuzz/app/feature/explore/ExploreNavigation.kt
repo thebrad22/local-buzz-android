@@ -12,6 +12,7 @@ import com.localbuzz.app.core.navigation.EventDetailRoute
 import com.localbuzz.app.core.navigation.MainRoutes
 import com.localbuzz.app.core.navigation.ReportRoute
 import com.localbuzz.app.core.navigation.SpecialDetailRoute
+import com.localbuzz.app.feature.business.discovery.BusinessDiscoverySetupRoute
 import kotlinx.serialization.Serializable
 
 /**
@@ -73,6 +74,18 @@ fun NavGraphBuilder.exploreScreen(navController: NavHostController) {
             onOpenSpecial = { id -> navController.navigate(SpecialDetailRoute(id)) },
             onOpenBusiness = { id -> navController.navigate(BusinessDetailRoute(id)) },
             onOpenReport = { entityType, entityId -> navController.navigate(ReportRoute(entityType, entityId)) },
+            onDiscoverBusinesses = {
+                val geo = viewModel.uiState.value.activeLocation?.geo
+                if (geo != null) {
+                    navController.navigate(
+                        BusinessDiscoverySetupRoute(
+                            destinationLabel = viewModel.uiState.value.activeLocation?.label.orEmpty(),
+                            latitude = geo.latitude,
+                            longitude = geo.longitude,
+                        ),
+                    )
+                }
+            },
         )
     }
     composable<ExploreRoutes.Filters> { entry ->

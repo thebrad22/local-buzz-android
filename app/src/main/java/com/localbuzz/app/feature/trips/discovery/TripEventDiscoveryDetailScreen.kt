@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.localbuzz.app.R
 import com.localbuzz.app.core.common.ExternalIntents
 import com.localbuzz.app.core.common.SafeUrl
+import com.localbuzz.app.core.designsystem.component.AsyncImageCard
 import com.localbuzz.app.core.designsystem.component.ErrorState
 import com.localbuzz.app.core.designsystem.component.LocalBuzzTopBar
 import com.localbuzz.app.core.designsystem.component.PrimaryButton
@@ -84,6 +85,12 @@ fun TripEventDiscoveryDetailScreen(
                 .padding(LocalBuzzDimens.space16),
             verticalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space12),
         ) {
+            AsyncImageCard(
+                contentDescription = candidate.title,
+                placeholderIcon = candidate.category.discoveryIcon(),
+                accent = candidate.category.discoveryAccent(),
+            )
+
             Text(text = candidate.title, style = MaterialTheme.typography.headlineSmall)
 
             val status = candidate.verificationStatus.statusText()

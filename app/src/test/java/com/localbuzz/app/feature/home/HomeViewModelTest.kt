@@ -5,12 +5,14 @@ import com.localbuzz.app.core.billing.BillingConfigurationState
 import com.localbuzz.app.core.billing.EntitlementRepository
 import com.localbuzz.app.core.billing.EntitlementStatus
 import com.localbuzz.app.core.firebase.AnalyticsLogger
+import com.localbuzz.app.data.datasource.eventdiscovery.LocationDiscoveryTrigger
 import com.localbuzz.app.data.local.HomeLocationStore
 import com.localbuzz.app.domain.error.DomainError
 import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.model.Address
 import com.localbuzz.app.domain.model.AuthUser
 import com.localbuzz.app.domain.model.Business
+import com.localbuzz.app.domain.model.BusinessHours
 import com.localbuzz.app.domain.model.BusinessStatus
 import com.localbuzz.app.domain.model.BusinessVerificationMethod
 import com.localbuzz.app.domain.model.BusinessVerificationRequestMethod
@@ -65,6 +67,10 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -236,6 +242,27 @@ private class FakeEventRepository : EventRepository {
         ageRestriction: String?,
         capacity: Int?,
     ) = error("not needed")
+    override suspend fun createDiscoveredEvent(
+        ownerUid: String,
+        title: String,
+        normalizedTitle: String,
+        description: String?,
+        category: EventCategory,
+        organizerName: String?,
+        venueName: String?,
+        geo: GeoLocation,
+        geohash: String,
+        city: String?,
+        state: String?,
+        country: String?,
+        startAt: Instant,
+        endAt: Instant?,
+        cost: Cost?,
+        ticketUrl: String?,
+        sourceUrl: String,
+        sourceName: String,
+        confidence: Double,
+    ) = error("not needed")
     override suspend fun publishEvent(eventId: String) = error("not needed")
     override suspend fun cancelEvent(eventId: String) = error("not needed")
     override suspend fun queryPublishedEventsNear(
@@ -329,6 +356,26 @@ private class FakeBusinessRepository : BusinessRepository {
         state: String?,
         country: String?,
         timezone: String?,
+    ) = error("not needed")
+    override suspend fun createDiscoveredBusiness(
+        ownerUid: String,
+        name: String,
+        normalizedName: String,
+        slug: String,
+        category: String,
+        description: String?,
+        email: String?,
+        phone: String?,
+        websiteUrl: String?,
+        geo: GeoLocation,
+        geohash: String,
+        city: String?,
+        state: String?,
+        country: String?,
+        sourceUrl: String,
+        sourceName: String,
+        confidence: Double,
+        hours: BusinessHours?,
     ) = error("not needed")
     override suspend fun updateBusinessProfile(
         businessId: String,
@@ -474,6 +521,7 @@ class HomeViewModelTest {
     private lateinit var specialRepository: FakeSpecialRepository
     private lateinit var businessRepository: FakeBusinessRepository
     private lateinit var analyticsLogger: FakeAnalyticsLogger
+    private lateinit var locationDiscoveryTrigger: LocationDiscoveryTrigger
 
     @Before
     fun setUp() {
@@ -489,6 +537,7 @@ class HomeViewModelTest {
         specialRepository = FakeSpecialRepository()
         businessRepository = FakeBusinessRepository()
         analyticsLogger = FakeAnalyticsLogger()
+        locationDiscoveryTrigger = mock()
     }
 
     @After
@@ -511,6 +560,7 @@ class HomeViewModelTest {
             loadHomeFeedUseCase = loadHomeFeedUseCase,
             rankHomeContentUseCase = rankHomeContentUseCase,
             analyticsLogger = analyticsLogger,
+            locationDiscoveryTrigger = locationDiscoveryTrigger,
             clock = fixedClock,
         )
     }
@@ -718,5 +768,25 @@ class HomeViewModelTest {
 
         assertThat(viewModel.uiState.value.isRefreshing).isFalse()
         assertThat(analyticsLogger.events.count { it == "home_refreshed" }).isEqualTo(1)
+    }
+
+    @Test
+    fun `selecting a new location triggers a weekly discovery check for it`() = runTest {
+        val viewModel = buildViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val selection = testLocationSelection(label = "Ithaca, NY", geo = GeoLocation(42.4440, -76.5019))
+        viewModel.onAction(HomeUiAction.SelectLocation(selection))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        verify(locationDiscoveryTrigger).maybeTriggerWeeklyDiscovery("Ithaca, NY", GeoLocation(42.4440, -76.5019))
+    }
+
+    @Test
+    fun `the initially resolved default location also triggers a weekly discovery check`() = runTest {
+        val viewModel = buildViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        verify(locationDiscoveryTrigger).maybeTriggerWeeklyDiscovery(any(), eq(GeoLocation(39.7392, -104.9903)))
     }
 }

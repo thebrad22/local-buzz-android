@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.localbuzz.app.core.billing.EntitlementRepository
 import com.localbuzz.app.core.firebase.AnalyticsLogger
+import com.localbuzz.app.data.datasource.eventdiscovery.LocationDiscoveryTrigger
 import com.localbuzz.app.data.datasource.firestore.FirestorePaths
 import com.localbuzz.app.data.local.HomeLocationStore
 import com.localbuzz.app.domain.error.DomainError
@@ -65,6 +66,7 @@ class HomeViewModel @Inject constructor(
     private val loadHomeFeedUseCase: LoadHomeFeedUseCase,
     private val rankHomeContentUseCase: RankHomeContentUseCase,
     private val analyticsLogger: AnalyticsLogger,
+    private val locationDiscoveryTrigger: LocationDiscoveryTrigger,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -296,11 +298,15 @@ class HomeViewModel @Inject constructor(
             createdAt != null && Duration.between(createdAt, now).toDays() <= NEW_BUSINESS_WINDOW_DAYS
         }
 
-        val todayRange = HomeDateRanges.todayRange(clock, effectiveZone)
+        val next5DaysRange = HomeDateRanges.next5DaysRange(clock, effectiveZone)
         val weekendRange = HomeDateRanges.weekendRange(clock, effectiveZone)
+        android.util.Log.d("HB_DEBUG", "now=$now zone=$effectiveZone next5Start=${next5DaysRange.start} next5End=${next5DaysRange.endInclusive} totalEventMatches=${eventMatches.size}")
+        eventMatches.forEach { m ->
+            android.util.Log.d("HB_DEBUG", "event id=${m.item.id} title=${m.item.title} startAt=${m.item.startAt} endAt=${m.item.endAt} tz=${m.item.timezone} status=${m.item.status}")
+        }
         val todayEventMatches = eventMatches.filter { match ->
             val zone = HomeDateRanges.zoneForEvent(match.item.timezone, effectiveZone)
-            HomeDateRanges.overlaps(match.item.startAt, match.item.endAt, zone, todayRange.start, todayRange.endInclusive)
+            HomeDateRanges.overlaps(match.item.startAt, match.item.endAt, zone, next5DaysRange.start, next5DaysRange.endInclusive)
         }
         val weekendEventMatches = eventMatches.filter { match ->
             val zone = HomeDateRanges.zoneForEvent(match.item.timezone, effectiveZone)
@@ -686,6 +692,13 @@ class HomeViewModel @Inject constructor(
         effectiveLocation = selection
         effectiveZone = selection?.timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
         _uiState.update { it.copy(activeTimezoneId = effectiveZone.id) }
+        triggerWeeklyDiscoveryIfNeeded(selection)
+    }
+
+    /** Fire-and-forget -- see [LocationDiscoveryTrigger]'s doc comment. Never awaited, never lets a slow/failed Gemini call delay or fail the location-open flow that reaches here. */
+    private fun triggerWeeklyDiscoveryIfNeeded(selection: LocationSelection?) {
+        val geo = selection?.geo ?: return
+        viewModelScope.launch { locationDiscoveryTrigger.maybeTriggerWeeklyDiscovery(selection.label, geo) }
     }
 
     private fun changeRadius(radiusMiles: Int) {

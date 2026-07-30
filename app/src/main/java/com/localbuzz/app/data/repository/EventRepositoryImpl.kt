@@ -85,6 +85,36 @@ class EventRepositoryImpl @Inject constructor(
         reference.id
     }
 
+    override suspend fun createDiscoveredEvent(
+        ownerUid: String,
+        title: String,
+        normalizedTitle: String,
+        description: String?,
+        category: EventCategory,
+        organizerName: String?,
+        venueName: String?,
+        geo: GeoLocation,
+        geohash: String,
+        city: String?,
+        state: String?,
+        country: String?,
+        startAt: Instant,
+        endAt: Instant?,
+        cost: Cost?,
+        ticketUrl: String?,
+        sourceUrl: String,
+        sourceName: String,
+        confidence: Double,
+    ): DomainResult<String> = firestoreCall(firebaseAvailability, dispatcherProvider) {
+        val map = com.localbuzz.app.data.mapper.eventDiscoveryCreateMap(
+            ownerUid, title, normalizedTitle, description, category, organizerName, venueName,
+            geo, geohash, city, state, country, startAt, endAt, cost, ticketUrl, sourceUrl, sourceName, confidence,
+        )
+        val reference = firestoreLazy.get().collection(FirestorePaths.EVENTS).document()
+        reference.set(map).await()
+        reference.id
+    }
+
     override suspend fun publishEvent(eventId: String): DomainResult<Unit> =
         firestoreCall(firebaseAvailability, dispatcherProvider) {
             firestoreLazy.get().document(FirestorePaths.eventDoc(eventId)).update(eventPublishMap()).await()

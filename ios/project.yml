@@ -1,0 +1,110 @@
+name: LocalBuzz
+options:
+  bundleIdPrefix: com.localbuzz
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+packages:
+  FirebaseiOS:
+    url: https://github.com/firebase/firebase-ios-sdk
+    exactVersion: 11.15.0
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    exactVersion: 8.0.0
+  GoogleMaps:
+    url: https://github.com/googlemaps/ios-maps-sdk
+    exactVersion: 9.4.0
+  PurchasesHybridCommon:
+    url: https://github.com/RevenueCat/purchases-ios
+    exactVersion: 5.24.0
+
+targets:
+  LocalBuzz:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: LocalBuzz
+    resources:
+      - path: LocalBuzz/Resources
+    info:
+      path: LocalBuzz/App/Info.plist
+      properties:
+        CFBundleDisplayName: LocalBuzz
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.localbuzz.app
+        PRODUCT_NAME: LocalBuzz
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+    dependencies:
+      - package: FirebaseiOS
+        product: FirebaseAuth
+      - package: FirebaseiOS
+        product: FirebaseFirestore
+      - package: FirebaseiOS
+        product: FirebaseStorage
+      - package: FirebaseiOS
+        product: FirebaseFunctions
+      - package: FirebaseiOS
+        product: FirebaseMessaging
+      - package: FirebaseiOS
+        product: FirebaseAnalytics
+      - package: FirebaseiOS
+        product: FirebaseCrashlytics
+      - package: FirebaseiOS
+        product: FirebaseRemoteConfig
+      - package: FirebaseiOS
+        product: FirebaseAppCheck
+      - package: GoogleSignIn
+        product: GoogleSignIn
+      - package: GoogleSignIn
+        product: GoogleSignInSwift
+      - package: GoogleMaps
+        product: GoogleMaps
+      - package: PurchasesHybridCommon
+        product: RevenueCat
+      - package: PurchasesHybridCommon
+        product: RevenueCatUI
+      - sdk: EventKit.framework
+      - sdk: EventKitUI.framework
+    postCompileScripts:
+      - script: |
+          if which swiftlint > /dev/null; then
+            swiftlint
+          else
+            echo "warning: SwiftLint not installed, run 'brew install swiftlint'"
+          fi
+        name: SwiftLint
+
+  LocalBuzzTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: LocalBuzzTests
+    dependencies:
+      - target: LocalBuzz
+
+schemes:
+  LocalBuzz:
+    build:
+      targets:
+        LocalBuzz: all
+        LocalBuzzTests: [test]
+    test:
+      targets:
+        - LocalBuzzTests
+    run:
+      config: Debug

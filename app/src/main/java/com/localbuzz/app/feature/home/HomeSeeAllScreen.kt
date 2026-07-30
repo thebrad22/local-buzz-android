@@ -32,7 +32,7 @@ import java.time.ZoneId
 
 private fun HomeSection.title(): String = when (this) {
     HomeSection.RECOMMENDED -> "Recommended near you"
-    HomeSection.TODAY -> "Happening today"
+    HomeSection.TODAY -> "Happening soon"
     HomeSection.WEEKEND -> "This weekend"
     HomeSection.SPECIALS -> "Nearby specials"
     HomeSection.NEW_BUSINESSES -> "New local businesses"

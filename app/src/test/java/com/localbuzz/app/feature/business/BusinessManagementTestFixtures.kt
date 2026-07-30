@@ -251,6 +251,13 @@ class FakeBusinessRepository : BusinessRepository {
         geo: GeoLocation?, geohash: String?, city: String?, state: String?, country: String?, timezone: String?,
     ): DomainResult<String> = DomainResult.Success("business-1")
 
+    override suspend fun createDiscoveredBusiness(
+        ownerUid: String, name: String, normalizedName: String, slug: String, category: String, description: String?,
+        email: String?, phone: String?, websiteUrl: String?, geo: GeoLocation, geohash: String,
+        city: String?, state: String?, country: String?, sourceUrl: String, sourceName: String, confidence: Double,
+        hours: BusinessHours?,
+    ): DomainResult<String> = DomainResult.Success("business-1")
+
     override suspend fun updateBusinessProfile(
         businessId: String, name: String?, description: String?, email: String?, phone: String?, websiteUrl: String?,
         socialLinks: SocialLinks?, address: Address?, logoUrl: String?, coverImageUrl: String?,
@@ -280,6 +287,13 @@ class FakeEventRepository : EventRepository {
         geo: GeoLocation?, geohash: String?, city: String?, state: String?, country: String?, timezone: String?,
         startAt: Instant, endAt: Instant?, cost: Cost?, ticketUrl: String?, familyFriendly: Boolean?,
         ageRestriction: String?, capacity: Int?,
+    ): DomainResult<String> = DomainResult.Success("event-1")
+
+    override suspend fun createDiscoveredEvent(
+        ownerUid: String, title: String, normalizedTitle: String, description: String?, category: EventCategory,
+        organizerName: String?, venueName: String?, geo: GeoLocation, geohash: String, city: String?, state: String?,
+        country: String?, startAt: Instant, endAt: Instant?, cost: Cost?, ticketUrl: String?,
+        sourceUrl: String, sourceName: String, confidence: Double,
     ): DomainResult<String> = DomainResult.Success("event-1")
 
     override suspend fun publishEvent(eventId: String) = DomainResult.Success(Unit)

@@ -1,6 +1,7 @@
 package com.localbuzz.app.data.mapper
 
 import com.google.firebase.firestore.FieldValue
+import com.localbuzz.app.data.datasource.business.toWriteMap
 import com.localbuzz.app.data.dto.BusinessDto
 import com.localbuzz.app.data.dto.BusinessHoursDto
 import com.localbuzz.app.data.dto.DayHoursDto
@@ -133,6 +134,79 @@ fun businessCreateMap(
         "createdAt" to FieldValue.serverTimestamp(),
         "updatedAt" to FieldValue.serverTimestamp(),
         "publishedAt" to null,
+    )
+}
+
+/**
+ * A Gemini-discovered business, auto-published straight to `status = 'active'`
+ * (skipping the normal draft/verification gate) so it appears in Home/Explore
+ * without a claim step — see `firestore.rules`' `businesses` `create` rule
+ * discovery branch, which only allows this when `source == 'gemini_discovery'`.
+ * Still `verificationStatus = 'unverified'`: nothing here claims LocalBuzz has
+ * confirmed these facts, only that Gemini's grounded search found them.
+ * `ownerUid` is the user who ran the discovery search, not a real owner —
+ * there's no "claimed" concept yet for these until someone runs the existing
+ * claim flow (`RegisterBusinessPrefill`), which today would create a second,
+ * separate business doc rather than take over this one (known gap).
+ */
+fun businessDiscoveryCreateMap(
+    ownerUid: String,
+    name: String,
+    normalizedName: String,
+    slug: String,
+    category: String,
+    description: String?,
+    email: String?,
+    phone: String?,
+    websiteUrl: String?,
+    geo: GeoLocation?,
+    geohash: String?,
+    city: String?,
+    state: String?,
+    country: String?,
+    sourceUrl: String,
+    sourceName: String,
+    confidence: Double,
+    hours: BusinessHours? = null,
+): Map<String, Any?> {
+    require(name.isNotBlank() && name.length <= Business.MAX_NAME_LENGTH) {
+        "name must be 1..${Business.MAX_NAME_LENGTH} characters"
+    }
+
+    return mapOf(
+        "schemaVersion" to BusinessDto.CURRENT_SCHEMA_VERSION,
+        "ownerUid" to ownerUid,
+        "managerUids" to emptyList<String>(),
+        "name" to name,
+        "normalizedName" to normalizedName,
+        "slug" to slug,
+        "category" to category,
+        "description" to description,
+        "email" to email,
+        "phone" to phone,
+        "websiteUrl" to websiteUrl,
+        "socialLinks" to socialLinksWriteMap(SocialLinks()),
+        "address" to null,
+        "geo" to geo?.toGeoPoint(),
+        "geohash" to geohash,
+        "city" to city,
+        "state" to state,
+        "country" to country,
+        "timezone" to null,
+        "hours" to hours?.toWriteMap(),
+        "logoUrl" to null,
+        "coverImageUrl" to null,
+        "verificationStatus" to BusinessVerificationStatus.UNVERIFIED.value,
+        "verificationMethod" to null,
+        "status" to BusinessStatus.ACTIVE.value,
+        "profileCompleteness" to 0,
+        "createdAt" to FieldValue.serverTimestamp(),
+        "updatedAt" to FieldValue.serverTimestamp(),
+        "publishedAt" to FieldValue.serverTimestamp(),
+        "source" to "gemini_discovery",
+        "sourceUrl" to sourceUrl,
+        "sourceName" to sourceName,
+        "sourceConfidence" to confidence,
     )
 }
 

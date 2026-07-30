@@ -79,7 +79,7 @@ class HomeScreenTest {
 
     @Test
     fun sectionHeadersRenderForEveryFeedSection() {
-        listOf("Recommended near you", "Happening today", "This weekend", "Nearby specials", "New local businesses")
+        listOf("Recommended near you", "Happening soon", "This weekend", "Nearby specials", "New local businesses")
             .forEach { title -> composeRule.onNodeWithText(title).assertExists() }
     }
 }

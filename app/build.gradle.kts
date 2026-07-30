@@ -29,6 +29,12 @@ val localProperties = Properties().apply {
     }
 }
 val revenueCatPublicSdkKey: String = localProperties.getProperty("REVENUECAT_PUBLIC_SDK_KEY", "")
+// Google AI Studio key for direct-from-client Gemini calls (business
+// discovery — see ExternalBusinessDiscoveryRepositoryImpl). Empty means "not
+// configured": the repository treats that the same way the never-deployed
+// Cloud Function treats a missing GEMINI_API_KEY secret (SERVICE_NOT_CONFIGURED),
+// never a crash.
+val geminiApiKey: String = localProperties.getProperty("GEMINI_API_KEY", "")
 val debugStartDestinationOverride: String =
     localProperties.getProperty("DEBUG_START_DESTINATION", "main")
 
@@ -54,6 +60,7 @@ android {
 
         buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseConfigured.toString())
         buildConfigField("String", "REVENUECAT_PUBLIC_SDK_KEY", "\"$revenueCatPublicSdkKey\"")
+        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
         buildConfigField(
             "String",
             "DEBUG_DEFAULT_START_DESTINATION",
@@ -188,6 +195,11 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+
+    // Direct Gemini REST calls for business discovery (functions/ Cloud
+    // Function equivalent isn't deployable on the Spark plan — see
+    // ExternalBusinessDiscoveryRepositoryImpl).
+    implementation(libs.okhttp)
 
     // Prepared for the location/maps chunk. No permissions are requested and
     // no location APIs are called from this chunk's code.

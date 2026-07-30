@@ -1,0 +1,140 @@
+import Foundation
+
+/// Lightweight composition root — no DI framework, per `IOS_BUILD_PLAN.md`'s
+/// cross-cutting decision ("constructor injection + a lightweight composition
+/// root... revisit only if the graph grows unmanageable"). Mirrors what
+/// Hilt's generated graph provides on Android for the repositories Chunk 4
+/// needs (`AuthRepository`, `UserRepository`), constructed once and shared
+/// down the view hierarchy via `@EnvironmentObject`/explicit passing.
+///
+/// Added in Chunk 4 (didn't exist after Chunks 1-3a — those chunks shipped
+/// repository *implementations* but nothing wired them together yet). Chunks
+/// 5+ are expected to extend this same object with their own repositories
+/// rather than each inventing a separate composition mechanism.
+final class AppDependencies: ObservableObject {
+    let firebaseAvailability: FirebaseAvailability
+    let authRepository: AuthRepository
+    let userRepository: UserRepository
+    let eventRepository: EventRepository
+    let specialRepository: SpecialRepository
+    let businessRepository: BusinessRepository
+    /// Added in Chunk 6 (Explore) — same `DefaultOnboardingLocationService`
+    /// instance Chunk 4 already constructs for onboarding, now also exposed
+    /// through the promoted `LocationRepository` protocol.
+    let locationRepository: LocationRepository
+    let savedItemRepository: SavedItemRepository
+    let analyticsLogger: AnalyticsLogger
+    let locationDiscoveryTrigger: LocationDiscoveryTrigger
+    let exploreRepository: ExploreRepository
+    let exploreDestinationController: ExploreDestinationController
+    let recentSearchesStore: RecentSearchesStore
+    /// Added in Chunk 5 (Home) — Chunk 3c's territory (`ReportRepository`)
+    /// and Chunk 12's territory (`EntitlementRepository`) hadn't run yet, so
+    /// Home ships a real report repository and a no-op entitlement stub,
+    /// same "necessary boundary extension" pattern Chunk 6 used for
+    /// `NoOpLocationDiscoveryTrigger`.
+    let reportRepository: ReportRepository
+    let entitlementRepository: EntitlementRepository
+    let homeLocationStore: HomeLocationStore
+    /// Added in Chunk 8a (Business management data layer) — composes
+    /// `businessRepository` with the new "my businesses"/media/analytics
+    /// data sources this chunk shipped. See `IOS_BUILD_PLAN.md`'s Chunk 8a
+    /// log entry: 3b-2's `ExternalBusinessDiscoveryRepository`/
+    /// `ExternalEventDiscoveryRepository` slice is still unwritten and does
+    /// not block this.
+    let businessManagementRepository: BusinessManagementRepository
+    /// Added in Chunk 9a (Trips Core data layer) — the `3c`-scoped Trip/
+    /// TripItem data layer Chunk 5's own handoff flagged as still unwritten
+    /// (independent of Chunk 8's `3b-2`). See `IOS_BUILD_PLAN.md`'s Chunk 9a
+    /// log entry.
+    let tripRepository: TripRepository
+    /// Added in Chunk 10 (Gemini event discovery data layer) — the real,
+    /// source-backed `ExternalEventDiscoveryRepository` this chunk shipped
+    /// (`GEMINI_EVENT_DISCOVERY.md`), replacing `NoOpLocationDiscoveryTrigger`
+    /// as `locationDiscoveryTrigger`'s backing implementation below. Calls
+    /// Gemini directly from the client (never a Cloud Function — this
+    /// project has no deployed Functions, Spark plan), same architecture as
+    /// Android's own `ExternalEventDiscoveryRepositoryImpl`. Not yet
+    /// consumed by any Trips UI (Chunk 9b is unwritten) — available for that
+    /// future chunk via `GeminiExternalEventDiscoveryService`.
+    let externalEventDiscoveryRepository: ExternalEventDiscoveryRepository
+
+    init(
+        firebaseAvailability: FirebaseAvailability = DefaultFirebaseAvailability(),
+        authRepository: AuthRepository? = nil,
+        userRepository: UserRepository? = nil,
+        eventRepository: EventRepository? = nil,
+        specialRepository: SpecialRepository? = nil,
+        businessRepository: BusinessRepository? = nil,
+        locationRepository: LocationRepository? = nil,
+        savedItemRepository: SavedItemRepository? = nil,
+        analyticsLogger: AnalyticsLogger? = nil,
+        locationDiscoveryTrigger: LocationDiscoveryTrigger? = nil,
+        exploreRepository: ExploreRepository? = nil,
+        exploreDestinationController: ExploreDestinationController? = nil,
+        recentSearchesStore: RecentSearchesStore? = nil,
+        reportRepository: ReportRepository? = nil,
+        entitlementRepository: EntitlementRepository? = nil,
+        homeLocationStore: HomeLocationStore? = nil,
+        businessManagementRepository: BusinessManagementRepository? = nil,
+        tripRepository: TripRepository? = nil,
+        externalEventDiscoveryRepository: ExternalEventDiscoveryRepository? = nil
+    ) {
+        self.firebaseAvailability = firebaseAvailability
+        self.authRepository = authRepository ?? FirebaseAuthRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.userRepository = userRepository ?? UserRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        let resolvedEventRepository = eventRepository ?? EventRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        let resolvedSpecialRepository = specialRepository ?? SpecialRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.eventRepository = resolvedEventRepository
+        self.specialRepository = resolvedSpecialRepository
+        let resolvedBusinessRepository = businessRepository ?? BusinessRepositoryImpl(
+            firebaseAvailability: firebaseAvailability,
+            eventRepository: resolvedEventRepository,
+            specialRepository: resolvedSpecialRepository
+        )
+        self.businessRepository = resolvedBusinessRepository
+        let resolvedLocationRepository = locationRepository ?? DefaultOnboardingLocationService()
+        self.locationRepository = resolvedLocationRepository
+        self.savedItemRepository = savedItemRepository ?? SavedItemRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.analyticsLogger = analyticsLogger ?? DefaultAnalyticsLogger(firebaseAvailability: firebaseAvailability)
+        self.exploreRepository = exploreRepository ?? ExploreRepositoryImpl(
+            searchDataSource: FirestoreExploreSearchDataSource(
+                eventRepository: resolvedEventRepository,
+                specialRepository: resolvedSpecialRepository,
+                businessRepository: resolvedBusinessRepository
+            )
+        )
+        self.exploreDestinationController = exploreDestinationController ?? ExploreDestinationController(
+            locationRepository: resolvedLocationRepository,
+            exploreDestinationStore: UserDefaultsExploreDestinationStore(),
+            userRepository: self.userRepository
+        )
+        self.recentSearchesStore = recentSearchesStore ?? UserDefaultsRecentSearchesStore()
+        self.reportRepository = reportRepository ?? ReportRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.entitlementRepository = entitlementRepository ?? NoOpEntitlementRepository()
+        self.homeLocationStore = homeLocationStore ?? UserDefaultsHomeLocationStore()
+        self.businessManagementRepository = businessManagementRepository ?? BusinessManagementRepositoryImpl(
+            firebaseAvailability: firebaseAvailability,
+            businessRepository: resolvedBusinessRepository,
+            myBusinessesDataSource: DefaultMyBusinessesDataSource(firebaseAvailability: firebaseAvailability),
+            businessMediaDataSource: DefaultBusinessMediaDataSource(firebaseAvailability: firebaseAvailability),
+            businessAnalyticsDataSource: DefaultBusinessAnalyticsDataSource(firebaseAvailability: firebaseAvailability)
+        )
+        self.tripRepository = tripRepository ?? TripRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        let resolvedExternalEventDiscoveryRepository = externalEventDiscoveryRepository ?? ExternalEventDiscoveryRepositoryImpl(
+            firebaseAvailability: firebaseAvailability,
+            quotaClient: EventDiscoveryQuotaClient(entitlementRepository: self.entitlementRepository),
+            eventRepository: resolvedEventRepository,
+            // Reuses the same `DefaultOnboardingLocationService` instance
+            // already held for `locationRepository` when possible (avoids a
+            // second live `CLLocationManager`); falls back to a fresh one
+            // for a test double that only implements `LocationRepository`.
+            locationService: resolvedLocationRepository as? OnboardingLocationService ?? DefaultOnboardingLocationService()
+        )
+        self.externalEventDiscoveryRepository = resolvedExternalEventDiscoveryRepository
+        self.locationDiscoveryTrigger = locationDiscoveryTrigger ?? DefaultLocationDiscoveryTrigger(
+            firebaseAvailability: firebaseAvailability,
+            discoveryRepository: resolvedExternalEventDiscoveryRepository
+        )
+    }
+}
