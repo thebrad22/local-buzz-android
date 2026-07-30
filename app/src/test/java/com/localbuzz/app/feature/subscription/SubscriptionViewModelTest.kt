@@ -123,6 +123,7 @@ class SubscriptionViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.onAction(SubscriptionUiAction.PackageSelected("annual"))
+        testDispatcher.scheduler.advanceUntilIdle()
 
         assertThat(viewModel.uiState.value.selectedPackageId).isEqualTo("annual")
         assertThat(analyticsLogger.loggedEvents).contains(SubscriptionAnalyticsEvents.PACKAGE_SELECTED)

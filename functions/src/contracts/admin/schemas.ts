@@ -230,9 +230,11 @@ export interface OperationalMetricsResponse {
 // ---------------------------------------------------------------------------
 
 export const AppConfigUpdateSchema = z.object({
-  values: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).refine((v) => Object.keys(v).length > 0, {
-    message: "values must contain at least one key",
-  }),
+  values: z
+    .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.number())]))
+    .refine((v) => Object.keys(v).length > 0, {
+      message: "values must contain at least one key",
+    }),
 });
 export type AppConfigUpdateInput = z.infer<typeof AppConfigUpdateSchema>;
 

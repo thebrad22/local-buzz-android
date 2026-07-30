@@ -21,7 +21,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
-private class FakeAuthRepository(private val user: AuthUser?) : AuthRepository {
+private class SettingsFakeAuthRepository(private val user: AuthUser?) : AuthRepository {
     override fun observeAuthState() = error("not needed")
     override suspend fun registerWithEmail(email: String, password: String) = error("not needed")
     override suspend fun signInWithEmail(email: String, password: String) = error("not needed")
@@ -72,7 +72,7 @@ class NotificationSettingsViewModelTest {
     private fun buildViewModel(
         dataSource: FakeNotificationPreferencesDataSource = FakeNotificationPreferencesDataSource(),
         uid: String? = "user-1",
-    ) = NotificationSettingsViewModel(dataSource, FakeAuthRepository(if (uid != null) authUser else null))
+    ) = NotificationSettingsViewModel(dataSource, SettingsFakeAuthRepository(if (uid != null) authUser else null))
 
     @Test
     fun `loads preferences successfully`() = runTest(dispatcher.scheduler) {
@@ -109,7 +109,7 @@ class NotificationSettingsViewModelTest {
         val viewModel = buildViewModel(dataSource)
         dispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.onAction(NotificationSettingsUiAction.TogglePreference { copy(marketing = true) })
+        viewModel.onAction(NotificationSettingsUiAction.TogglePreference { it.copy(marketing = true) })
         assertThat(viewModel.uiState.value.preferences.marketing).isTrue()
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -125,7 +125,7 @@ class NotificationSettingsViewModelTest {
         val viewModel = buildViewModel(dataSource)
         dispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.onAction(NotificationSettingsUiAction.TogglePreference { copy(marketing = true) })
+        viewModel.onAction(NotificationSettingsUiAction.TogglePreference { it.copy(marketing = true) })
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(viewModel.uiState.value.preferences.marketing).isFalse()

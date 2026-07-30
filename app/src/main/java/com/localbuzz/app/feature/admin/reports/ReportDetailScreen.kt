@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +36,7 @@ fun ReportDetailRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingAction by remember { mutableStateOf<ReportResolutionAction?>(null) }
+    var pendingNote by remember { mutableStateOf("") }
 
     LaunchedEffect(uiState.didComplete) { if (uiState.didComplete) onNavigateBack() }
 
@@ -88,9 +91,24 @@ fun ReportDetailRoute(
             reasonLabel = if (action == ReportResolutionAction.MARK_DUPLICATE) "Duplicate report ID + notes" else "Notes (optional)",
             onConfirm = { note ->
                 pendingAction = null
-                viewModel.resolve(action, note)
+                pendingNote = note
+                viewModel.requestResolve(action, note)
             },
             onDismiss = { pendingAction = null },
+        )
+    }
+
+    if (uiState.showSelfSuspensionConfirmation) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissSelfSuspensionConfirmation,
+            title = { Text("Suspend your own account?") },
+            text = { Text("You're about to suspend the admin account you're currently signed in with. This is unusual — confirm you really mean to do this.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.resolve(ReportResolutionAction.SUSPEND_USER, pendingNote, confirmSelfSuspension = true)
+                }) { Text("Continue") }
+            },
+            dismissButton = { TextButton(onClick = viewModel::dismissSelfSuspensionConfirmation) { Text("Cancel") } },
         )
     }
 }

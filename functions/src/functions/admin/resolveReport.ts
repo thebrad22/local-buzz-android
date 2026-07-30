@@ -48,6 +48,7 @@ export async function resolveReportCallableHandler(
     action: parsed.data.action,
     note: parsed.data.note,
     duplicateOfReportId: parsed.data.duplicateOfReportId,
+    suspensionExpiresAt: parsed.data.suspensionExpiresAt,
     confirmSelfSuspension: parsed.data.confirmSelfSuspension,
   });
 }

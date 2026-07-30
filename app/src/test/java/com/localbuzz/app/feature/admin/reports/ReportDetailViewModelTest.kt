@@ -2,6 +2,7 @@ package com.localbuzz.app.feature.admin.reports
 
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
+import com.localbuzz.app.domain.model.ReportEntityType
 import com.localbuzz.app.domain.usecase.admin.ReportResolutionAction
 import com.localbuzz.app.feature.admin.FakeAdminRepository
 import com.localbuzz.app.feature.admin.testReport
@@ -64,5 +65,94 @@ class ReportDetailViewModelTest {
         viewModel.resolve(ReportResolutionAction.DISMISS, "")
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(repo.lastResolveReportConfirmSelfSuspension).isNull()
+    }
+
+    @Test
+    fun `isSelf is true when the reported user is the signed-in admin`() = runTest(dispatcher.scheduler) {
+        val repo = FakeAdminRepository().apply {
+            currentUid = "admin-1"
+            reportResult = com.localbuzz.app.domain.error.DomainResult.Success(
+                testReport(entityType = ReportEntityType.USER, entityId = "admin-1"),
+            )
+        }
+        val viewModel = buildViewModel(repo)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.isSelf).isTrue()
+    }
+
+    @Test
+    fun `isSelf is false for a user report on someone else`() = runTest(dispatcher.scheduler) {
+        val repo = FakeAdminRepository().apply {
+            currentUid = "admin-1"
+            reportResult = com.localbuzz.app.domain.error.DomainResult.Success(
+                testReport(entityType = ReportEntityType.USER, entityId = "other-uid"),
+            )
+        }
+        val viewModel = buildViewModel(repo)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.isSelf).isFalse()
+    }
+
+    @Test
+    fun `requestResolve on suspend_user against another account resolves immediately without confirmation`() = runTest(dispatcher.scheduler) {
+        val repo = FakeAdminRepository().apply {
+            currentUid = "admin-1"
+            reportResult = com.localbuzz.app.domain.error.DomainResult.Success(
+                testReport(entityType = ReportEntityType.USER, entityId = "other-uid"),
+            )
+        }
+        val viewModel = buildViewModel(repo)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.requestResolve(ReportResolutionAction.SUSPEND_USER, "repeat offender")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.showSelfSuspensionConfirmation).isFalse()
+        assertThat(viewModel.uiState.value.didComplete).isTrue()
+    }
+
+    @Test
+    fun `requestResolve on suspend_user against the caller's own account requires confirmation first`() = runTest(dispatcher.scheduler) {
+        val repo = FakeAdminRepository().apply {
+            currentUid = "admin-1"
+            reportResult = com.localbuzz.app.domain.error.DomainResult.Success(
+                testReport(entityType = ReportEntityType.USER, entityId = "admin-1"),
+            )
+        }
+        val viewModel = buildViewModel(repo)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.requestResolve(ReportResolutionAction.SUSPEND_USER, "repeat offender")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.showSelfSuspensionConfirmation).isTrue()
+        assertThat(viewModel.uiState.value.didComplete).isFalse()
+        assertThat(repo.lastResolveReportAction).isNull()
+
+        viewModel.resolve(ReportResolutionAction.SUSPEND_USER, "repeat offender", confirmSelfSuspension = true)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(repo.lastResolveReportConfirmSelfSuspension).isTrue()
+        assertThat(viewModel.uiState.value.didComplete).isTrue()
+    }
+
+    @Test
+    fun `requestResolve on a non-suspend action against the caller's own user report never asks for confirmation`() = runTest(dispatcher.scheduler) {
+        val repo = FakeAdminRepository().apply {
+            currentUid = "admin-1"
+            reportResult = com.localbuzz.app.domain.error.DomainResult.Success(
+                testReport(entityType = ReportEntityType.USER, entityId = "admin-1"),
+            )
+        }
+        val viewModel = buildViewModel(repo)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.requestResolve(ReportResolutionAction.DISMISS, "not a violation")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.showSelfSuspensionConfirmation).isFalse()
+        assertThat(viewModel.uiState.value.didComplete).isTrue()
     }
 }

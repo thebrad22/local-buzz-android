@@ -13,7 +13,8 @@
  * blocks a suspended account once it observes the updated document.
  */
 import { auth, firestore } from "../../config/firebaseAdmin";
-import { FieldValue } from "firebase-admin/firestore";
+import { logger } from "firebase-functions/v2";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { writeAuditLogInTransaction } from "./auditLog";
 
 export class AccountNotFoundError extends Error {}
@@ -59,6 +60,10 @@ export function assertNotSelfSuspensionWithoutConfirmation(
 export async function suspendAccountHandler(input: SuspendAccountInput): Promise<AccountStatusResult> {
   assertNotSelfSuspensionWithoutConfirmation(input.actorUid, input.targetUid, input.confirmSelfSuspension);
 
+  // Parsed once outside the transaction so a malformed value fails fast
+  // with a clear error rather than partway through a Firestore write.
+  const suspensionExpiresAt = input.expiresAt ? Timestamp.fromDate(new Date(input.expiresAt)) : null;
+
   const userRef = firestore.collection("users").doc(input.targetUid);
   await firestore.runTransaction(async (tx) => {
     const snap = await tx.get(userRef);
@@ -69,6 +74,11 @@ export async function suspendAccountHandler(input: SuspendAccountInput): Promise
 
     tx.update(userRef, {
       accountStatus: "suspended",
+      // Persisted (not just decorative audit-log text) so a temporary
+      // suspension can actually be auto-lifted — see
+      // `reactivateExpiredSuspensions.ts`, the scheduled function that reads
+      // this field. `null` for an indefinite suspension.
+      suspensionExpiresAt,
       updatedAt: FieldValue.serverTimestamp(),
     });
 
@@ -88,8 +98,15 @@ export async function suspendAccountHandler(input: SuspendAccountInput): Promise
   // NOT roll back the Firestore status change above (that field is the
   // operative gate every rules-based/backend check reads); it just means an
   // already-issued token could remain valid for up to its natural ~1 hour
-  // expiry instead of being revoked immediately.
-  await auth.revokeRefreshTokens(input.targetUid).catch(() => undefined);
+  // expiry instead of being revoked immediately. Logged (not silently
+  // swallowed) so an admin/on-call engineer has a trail to notice a
+  // revocation that didn't actually happen.
+  await auth.revokeRefreshTokens(input.targetUid).catch((error) => {
+    logger.warn("suspendAccount: refresh-token revocation failed, accountStatus write still succeeded", {
+      targetUid: input.targetUid,
+      message: error instanceof Error ? error.message : "unknown error",
+    });
+  });
 
   return { targetUid: input.targetUid, accountStatus: "suspended" };
 }
@@ -105,6 +122,7 @@ export async function reactivateAccountHandler(input: ReactivateAccountInput): P
 
     tx.update(userRef, {
       accountStatus: "active",
+      suspensionExpiresAt: null,
       updatedAt: FieldValue.serverTimestamp(),
     });
 

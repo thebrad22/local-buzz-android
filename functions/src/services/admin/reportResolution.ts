@@ -24,7 +24,7 @@
  *                   the report's `entityType` is `user`
  */
 import { firestore } from "../../config/firebaseAdmin";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import type { AdminContentEntityType, ReportResolutionAction } from "../../contracts/admin/schemas";
 import { writeAuditLogInTransaction } from "./auditLog";
 import { planContentModerationStatus } from "./contentModeration";
@@ -46,6 +46,12 @@ export interface ReportResolutionPlan {
   readonly entityStatusUpdate?: { collection: string; field: string; value: string };
   /** Set only for suspend_user/reactivate_user actions. */
   readonly accountStatusUpdate?: "suspended" | "active";
+  /** Set only for a `suspend_user` action that included a `suspensionExpiresAt`
+   * — mirrors `services/admin/accountSuspension.ts`'s field of the same
+   * name so a report-driven suspension can also be temporary, not just a
+   * direct `suspendAccount` call. `null` for an indefinite suspension,
+   * `undefined` (the field entirely absent) for non-suspend actions. */
+  readonly suspensionExpiresAt?: Timestamp | null;
 }
 
 const ENTITY_COLLECTION_FOR_MODERATION: Record<string, string> = {
@@ -66,6 +72,7 @@ export function planReportResolution(
   action: ReportResolutionAction,
   note: string | undefined,
   duplicateOfReportId: string | undefined,
+  suspensionExpiresAt?: string | undefined,
 ): ReportResolutionPlan {
   switch (action) {
     case "dismiss":
@@ -118,6 +125,9 @@ export function planReportResolution(
         reportStatus: "resolved",
         resolution: note ?? null,
         accountStatusUpdate: action === "suspend_user" ? "suspended" : "active",
+        ...(action === "suspend_user"
+          ? { suspensionExpiresAt: suspensionExpiresAt ? Timestamp.fromDate(new Date(suspensionExpiresAt)) : null }
+          : {}),
       };
     default:
       throw new ReportResolutionValidationError(`Unhandled report resolution action: ${action as string}`);
@@ -131,6 +141,7 @@ export interface ResolveReportInput {
   readonly action: ReportResolutionAction;
   readonly note?: string | undefined;
   readonly duplicateOfReportId?: string | undefined;
+  readonly suspensionExpiresAt?: string | undefined;
   readonly confirmSelfSuspension?: boolean | undefined;
 }
 
@@ -152,7 +163,7 @@ export async function resolveReportHandler(input: ResolveReportInput): Promise<R
     const entityType = reportData.entityType as string;
     const entityId = reportData.entityId as string;
 
-    const plan = planReportResolution(entityType, input.action, input.note, input.duplicateOfReportId);
+    const plan = planReportResolution(entityType, input.action, input.note, input.duplicateOfReportId, input.suspensionExpiresAt);
 
     if (plan.accountStatusUpdate === "suspended") {
       assertNotSelfSuspensionWithoutConfirmation(input.actorUid, entityId, input.confirmSelfSuspension);
@@ -178,7 +189,17 @@ export async function resolveReportHandler(input: ResolveReportInput): Promise<R
 
     if (plan.accountStatusUpdate) {
       const userRef = firestore.collection("users").doc(entityId);
-      tx.update(userRef, { accountStatus: plan.accountStatusUpdate, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(userRef, {
+        accountStatus: plan.accountStatusUpdate,
+        // `undefined` (non-suspend actions never set this) leaves the
+        // existing field alone; suspending always writes `Timestamp | null`,
+        // reactivating always clears it — matches
+        // `services/admin/accountSuspension.ts`'s direct-suspend behavior so
+        // `reactivateExpiredSuspensions.ts` treats both paths identically.
+        ...(plan.suspensionExpiresAt !== undefined ? { suspensionExpiresAt: plan.suspensionExpiresAt } : {}),
+        ...(plan.accountStatusUpdate === "active" ? { suspensionExpiresAt: null } : {}),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
     }
 
     writeAuditLogInTransaction(tx, {

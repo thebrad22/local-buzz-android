@@ -49,6 +49,42 @@ describe("clampAndValidateConfigValues", () => {
     expect(result.accepted.geminiDiscoveryModel).toBe("gemini-2.5-flash");
   });
 
+  it("accepts a valid searchRadiusOptions array, deduplicated and sorted", () => {
+    const result = clampAndValidateConfigValues({ searchRadiusOptions: [25, 5, 5, 10] });
+    expect(result.accepted.searchRadiusOptions).toEqual([5, 10, 25]);
+    expect(result.rejectedKeys).toEqual([]);
+  });
+
+  it("clamps out-of-bounds entries in searchRadiusOptions rather than rejecting the whole key", () => {
+    const result = clampAndValidateConfigValues({ searchRadiusOptions: [-5, 500] });
+    expect(result.accepted.searchRadiusOptions).toEqual([
+      CONFIG_KEY_SPECS.searchRadiusOptions!.min,
+      CONFIG_KEY_SPECS.searchRadiusOptions!.max,
+    ]);
+  });
+
+  it("rejects searchRadiusOptions given a non-array value", () => {
+    const result = clampAndValidateConfigValues({ searchRadiusOptions: 25 });
+    expect(result.rejectedKeys).toContain("searchRadiusOptions");
+    expect(result.accepted.searchRadiusOptions).toBeUndefined();
+  });
+
+  it("rejects searchRadiusOptions given an empty array", () => {
+    const result = clampAndValidateConfigValues({ searchRadiusOptions: [] });
+    expect(result.rejectedKeys).toContain("searchRadiusOptions");
+  });
+
+  it("rejects searchRadiusOptions given an array with a non-numeric entry", () => {
+    const result = clampAndValidateConfigValues({ searchRadiusOptions: [5, "ten" as unknown as number] });
+    expect(result.rejectedKeys).toContain("searchRadiusOptions");
+  });
+
+  it("rejects searchRadiusOptions given more entries than maxItems allows", () => {
+    const tooMany = Array.from({ length: (CONFIG_KEY_SPECS.searchRadiusOptions!.maxItems ?? 10) + 1 }, (_, i) => i + 1);
+    const result = clampAndValidateConfigValues({ searchRadiusOptions: tooMany });
+    expect(result.rejectedKeys).toContain("searchRadiusOptions");
+  });
+
   it("processes a mixed batch of accepted/rejected/ignored keys independently", () => {
     const result = clampAndValidateConfigValues({
       maintenanceEnabled: true,

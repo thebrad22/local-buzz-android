@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Account/Settings/Privacy-specific strings (Chunk J). Matches this
+  codebase's existing per-feature convention (see strings_trips.xml,
+  strings_business.xml) — most of this feature's copy is still inline in
+  the ~30 Compose files under feature/account/ (confirmed via a repo-wide
+  grep: zero stringResource()/R.string.account_* references exist yet).
+  This file centralizes the highest-value strings first: safety-critical
+  account-deletion copy (never worth re-typing inconsistently across a
+  screen and its test), and the account-home row labels shared by
+  AccountScreen.kt and AccountNavigationTest.kt. Rewiring the remaining
+  screens' inline literals to reference this file is a follow-up — see
+  feature/account/FEATURE_STATUS.md.
+-->
+<resources>
+    <!-- Account home -->
+    <string name="account_title">Account</string>
+    <string name="account_row_edit_profile">Edit Profile</string>
+    <string name="account_row_saved_items">Saved Items</string>
+    <string name="account_row_my_trips">My Trips</string>
+    <string name="account_row_my_businesses">My Businesses</string>
+    <string name="account_row_subscription">Subscription</string>
+    <string name="account_row_notifications">Notifications</string>
+    <string name="account_row_location">Location</string>
+    <string name="account_row_interests">Interests</string>
+    <string name="account_row_blocked_users">Blocked Users</string>
+    <string name="account_row_privacy">Privacy &amp; Security</string>
+    <string name="account_row_help">Help</string>
+    <string name="account_row_feedback">Send Feedback</string>
+    <string name="account_row_about">About</string>
+    <string name="account_row_data_export">Export My Data</string>
+    <string name="account_row_delete_account">Delete Account</string>
+    <string name="account_row_sign_out">Sign Out</string>
+    <string name="account_sign_out_confirm_title">Sign out?</string>
+    <string name="account_sign_out_confirm_body">You can sign back in anytime.</string>
+    <string name="account_default_display_name">LocalBuzz member</string>
+
+    <!-- Data export -->
+    <string name="account_export_title">Export My Data</string>
+    <string name="account_export_request_action">Request Export</string>
+    <string name="account_export_download_action">Download</string>
+    <string name="account_export_delete_action">Delete Export</string>
+    <string name="account_export_expires_notice">This download link expires in 15 minutes; the export file itself is available for 7 days.</string>
+
+    <!-- Account deletion — safety-critical, kept out of ad-hoc inline literals on purpose -->
+    <string name="account_delete_title">Delete Account</string>
+    <string name="account_delete_permanent_warning">Deleting your account is permanent and can\'t be undone.</string>
+    <string name="account_delete_subscription_notice">Deleting your LocalBuzz account does not automatically cancel an active subscription purchased through the App Store, Play Store, or a web checkout — cancel it separately through the store or portal you subscribed with.</string>
+    <string name="account_delete_business_notice">Choose what happens to every business you own before continuing — LocalBuzz never leaves business content ownerless.</string>
+    <string name="account_delete_reauth_title">Verify it\'s you</string>
+    <string name="account_delete_confirmation_prompt">Type DELETE to confirm.</string>
+    <string name="account_delete_confirm_action">Permanently Delete My Account</string>
+    <string name="account_delete_cancel_grace_period_notice">You can cancel this request anytime in the next 72 hours.</string>
+</resources>

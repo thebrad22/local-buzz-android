@@ -5,10 +5,13 @@ import com.localbuzz.app.core.common.DispatcherProvider
 import com.localbuzz.app.core.firebase.FirebaseAvailability
 import com.localbuzz.app.data.datasource.firestore.FirestorePaths
 import com.localbuzz.app.data.datasource.firestore.firestoreCall
+import com.localbuzz.app.data.dto.FcmTokenInfoDto
 import com.localbuzz.app.data.mapper.fcmTokenCreateMap
 import com.localbuzz.app.data.mapper.fcmTokenTouchLastSeenMap
+import com.localbuzz.app.data.mapper.toDomain
 import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.model.FcmPlatform
+import com.localbuzz.app.domain.model.FcmTokenInfo
 import com.localbuzz.app.domain.repository.FcmTokenRepository
 import dagger.Lazy
 import kotlinx.coroutines.tasks.await
@@ -32,6 +35,15 @@ class FcmTokenRepositoryImpl @Inject constructor(
             .set(fcmTokenCreateMap(token, platform, appVersion, deviceLabel))
             .await()
     }
+
+    override suspend fun getToken(uid: String, tokenId: String): DomainResult<FcmTokenInfo?> =
+        firestoreCall(firebaseAvailability, dispatcherProvider) {
+            firestoreLazy.get().document(FirestorePaths.fcmTokenDoc(uid, tokenId))
+                .get()
+                .await()
+                .toObject(FcmTokenInfoDto::class.java)
+                ?.toDomain(uid)
+        }
 
     override suspend fun touchLastSeen(uid: String, tokenId: String): DomainResult<Unit> =
         firestoreCall(firebaseAvailability, dispatcherProvider) {

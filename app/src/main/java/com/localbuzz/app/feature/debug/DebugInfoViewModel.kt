@@ -4,7 +4,8 @@ import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.localbuzz.app.BuildConfig
-import com.localbuzz.app.core.billing.SubscriptionManager
+import com.localbuzz.app.core.billing.BillingConfigurationState
+import com.localbuzz.app.core.billing.EntitlementRepository
 import com.localbuzz.app.core.firebase.FirebaseAvailability
 import com.localbuzz.app.core.firebase.FirebaseHealthCheckResult
 import com.localbuzz.app.core.firebase.FirebaseHealthRepository
@@ -27,7 +28,7 @@ import javax.inject.Inject
 @HiltViewModel
 class DebugInfoViewModel @Inject constructor(
     firebaseAvailability: FirebaseAvailability,
-    subscriptionManager: SubscriptionManager,
+    entitlementRepository: EntitlementRepository,
     private val appStartStateRepository: AppStartStateRepository,
     private val firebaseHealthRepository: FirebaseHealthRepository,
 ) : ViewModel() {
@@ -42,11 +43,21 @@ class DebugInfoViewModel @Inject constructor(
             androidRelease = Build.VERSION.RELEASE,
             isGoogleServicesConfigured = firebaseAvailability.isConfigured,
             isFirebaseInitialized = firebaseAvailability.isInitialized(),
-            isBillingConfigured = subscriptionManager.isBillingConfigured,
+            isBillingConfigured = false,
             isLikelyEmulator = isProbablyEmulator(),
         ),
     )
     val uiState: StateFlow<DebugInfoUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            entitlementRepository.entitlementStatus.collect { status ->
+                _uiState.update {
+                    it.copy(isBillingConfigured = status.configurationState == BillingConfigurationState.CONFIGURED)
+                }
+            }
+        }
+    }
 
     fun onAction(action: DebugInfoUiAction) {
         when (action) {

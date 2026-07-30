@@ -1,9 +1,6 @@
 package com.localbuzz.app.di
 
 import com.localbuzz.app.core.billing.EntitlementRepository
-import com.localbuzz.app.core.billing.NoOpEntitlementRepository
-import com.localbuzz.app.core.billing.NoOpSubscriptionManager
-import com.localbuzz.app.core.billing.SubscriptionManager
 import com.localbuzz.app.core.common.DefaultDispatcherProvider
 import com.localbuzz.app.core.common.DispatcherProvider
 import com.localbuzz.app.core.location.DefaultTimezoneResolver
@@ -12,6 +9,7 @@ import com.localbuzz.app.core.location.LocationProvider
 import com.localbuzz.app.core.location.TimezoneResolver
 import com.localbuzz.app.data.repository.AppStartStateRepository
 import com.localbuzz.app.data.repository.AuthAppStartStateRepository
+import com.localbuzz.app.data.repository.RevenueCatEntitlementRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -35,11 +33,7 @@ abstract class AppModule {
 
     @Binds
     @Singleton
-    abstract fun bindEntitlementRepository(impl: NoOpEntitlementRepository): EntitlementRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindSubscriptionManager(impl: NoOpSubscriptionManager): SubscriptionManager
+    abstract fun bindEntitlementRepository(impl: RevenueCatEntitlementRepository): EntitlementRepository
 
     @Binds
     @Singleton

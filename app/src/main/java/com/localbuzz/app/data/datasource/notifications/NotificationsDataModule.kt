@@ -25,4 +25,10 @@ abstract class NotificationsDataModule {
     abstract fun bindNotificationPreferencesDataSource(
         impl: FirestoreNotificationPreferencesDataSource,
     ): NotificationPreferencesDataSource
+
+    @Binds
+    @Singleton
+    abstract fun bindPendingNotificationDeepLinkStore(
+        impl: AndroidPendingNotificationDeepLinkStore,
+    ): PendingNotificationDeepLinkStore
 }

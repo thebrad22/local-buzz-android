@@ -23,6 +23,7 @@ export const getAdminDashboard = onCall(
     try {
       assertIsModerator(roles);
       const counters = await getAdminDashboardCounters();
+      logger.info("getAdminDashboard invoked", { actorUid: request.auth.uid });
       return { ...counters, generatedAt: new Date().toISOString() };
     } catch (error) {
       if (error instanceof AdminAuthorizationError) {

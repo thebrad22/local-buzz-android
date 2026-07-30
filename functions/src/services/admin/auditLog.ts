@@ -53,8 +53,27 @@ export function writeAuditLogInTransaction(tx: Transaction, input: AuditLogEntry
 /** Non-transactional variant — used only by the standalone
  * `recordAdminAuditLog` callable for actions performed by a callable this
  * chunk doesn't own (see that callable's doc comment for why this is a
- * best-effort, non-atomic fallback rather than the norm). */
+ * best-effort, non-atomic fallback rather than the norm).
+ *
+ * Idempotent on `requestId`: a caller retrying the same logical audit write
+ * (e.g. after a timeout where it can't tell whether the first call
+ * succeeded) with the same `requestId` gets back the original doc's ID
+ * instead of a duplicate entry. Callers that omit `requestId` get no dedup
+ * (matches every transactional `writeAuditLogInTransaction` call site in
+ * this chunk, none of which pass one — see `ADMIN_OPERATIONS.md`'s
+ * idempotency section). */
 export async function writeAuditLog(input: AuditLogEntryInput): Promise<string> {
+  if (input.requestId) {
+    const existing = await firestore
+      .collection("adminAuditLogs")
+      .where("requestId", "==", input.requestId)
+      .limit(1)
+      .get();
+    const existingDoc = existing.docs[0];
+    if (existingDoc) {
+      return existingDoc.id;
+    }
+  }
   const ref = firestore.collection("adminAuditLogs").doc();
   await ref.set(buildAuditLogDoc(input));
   return ref.id;

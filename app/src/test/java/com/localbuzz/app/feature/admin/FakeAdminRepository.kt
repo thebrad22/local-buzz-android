@@ -38,9 +38,10 @@ fun testVerificationRequest(
 fun testReport(
     id: String = "report-1",
     entityType: ReportEntityType = ReportEntityType.EVENT,
+    entityId: String = "entity-1",
     status: ReportStatus = ReportStatus.PENDING,
 ) = Report(
-    id = id, schemaVersion = 1, reporterUid = "reporter-1", entityType = entityType, entityId = "entity-1",
+    id = id, schemaVersion = 1, reporterUid = "reporter-1", entityType = entityType, entityId = entityId,
     reason = "Spam", details = null, status = status, assignedModeratorUid = null, resolution = null,
     createdAt = null, updatedAt = null, resolvedAt = null,
 )
@@ -51,7 +52,7 @@ fun testUserAccount(uid: String = "user-1", accountStatus: AccountStatus = Accou
     createdAt = null, updatedAt = null, lastActiveAt = null,
 )
 
-class FakeAdminRepository : AdminRepository {
+open class FakeAdminRepository : AdminRepository {
     var isAdmin: Boolean = true
     var isModerator: Boolean = true
     var currentUid: String? = "admin-1"

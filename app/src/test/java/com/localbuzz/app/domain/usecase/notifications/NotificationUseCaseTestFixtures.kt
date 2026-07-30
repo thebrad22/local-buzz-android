@@ -4,6 +4,7 @@ import com.localbuzz.app.core.firebase.FcmDeviceTokenProvider
 import com.localbuzz.app.data.datasource.notifications.DeviceIdentifierStore
 import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.model.FcmPlatform
+import com.localbuzz.app.domain.model.FcmTokenInfo
 import com.localbuzz.app.domain.repository.FcmTokenRepository
 
 /**
@@ -25,16 +26,20 @@ class FakeDeviceIdentifierStore(private val deviceId: String = "fixed-device-id"
 
 class FakeFcmTokenRepository : FcmTokenRepository {
     var registerResult: DomainResult<Unit> = DomainResult.Success(Unit)
+    var getTokenResult: DomainResult<FcmTokenInfo?> = DomainResult.Success(null)
     var touchResult: DomainResult<Unit> = DomainResult.Success(Unit)
     var deleteResult: DomainResult<Unit> = DomainResult.Success(Unit)
 
     var lastRegisteredTokenId: String? = null
     var lastRegisteredToken: String? = null
     var lastPlatform: FcmPlatform? = null
+    var lastGetTokenUid: String? = null
+    var lastGetTokenTokenId: String? = null
     var lastTouchedUid: String? = null
     var lastTouchedTokenId: String? = null
     var lastDeletedUid: String? = null
     var lastDeletedTokenId: String? = null
+    var touchCallCount: Int = 0
 
     override suspend fun registerToken(
         uid: String, tokenId: String, token: String, platform: FcmPlatform,
@@ -46,9 +51,16 @@ class FakeFcmTokenRepository : FcmTokenRepository {
         return registerResult
     }
 
+    override suspend fun getToken(uid: String, tokenId: String): DomainResult<FcmTokenInfo?> {
+        lastGetTokenUid = uid
+        lastGetTokenTokenId = tokenId
+        return getTokenResult
+    }
+
     override suspend fun touchLastSeen(uid: String, tokenId: String): DomainResult<Unit> {
         lastTouchedUid = uid
         lastTouchedTokenId = tokenId
+        touchCallCount += 1
         return touchResult
     }
 

@@ -14,9 +14,10 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.localbuzz.app.feature.account.accountScreen
+import com.localbuzz.app.feature.account.accountGraph
 import com.localbuzz.app.feature.business.businessScreens
 import com.localbuzz.app.feature.buzz.buzzScreen
 import com.localbuzz.app.feature.debug.debugInfoScreen
@@ -27,7 +28,12 @@ import com.localbuzz.app.feature.details.report.reportScreen
 import com.localbuzz.app.feature.details.special.specialDetailScreen
 import com.localbuzz.app.feature.explore.exploreScreen
 import com.localbuzz.app.feature.home.homeScreen
+import com.localbuzz.app.feature.notifications.NotificationSettingsScreen
+import com.localbuzz.app.feature.notifications.NotificationsSettingsRoute
 import com.localbuzz.app.feature.saved.savedItemsScreen
+import com.localbuzz.app.core.navigation.BusinessRoutes
+import com.localbuzz.app.core.navigation.SavedItemsRoute
+import com.localbuzz.app.core.navigation.SubscriptionRoute
 import com.localbuzz.app.feature.subscription.subscriptionScreen
 import com.localbuzz.app.feature.trips.tripsScreens
 
@@ -65,11 +71,18 @@ fun MainScreen(onSignedOut: () -> Unit) {
             exploreScreen(navController)
             buzzScreen(navController)
             tripsScreens(navController)
-            accountScreen(
+            accountGraph(
                 navController = navController,
-                onNavigateToMyTrips = { navController.navigateToTopLevel(TopLevelDestination.TRIPS) },
+                onOpenSaved = { navController.navigate(SavedItemsRoute) },
+                onOpenTrips = { navController.navigateToTopLevel(TopLevelDestination.TRIPS) },
+                onOpenBusinesses = { navController.navigate(BusinessRoutes.MyBusinesses) },
+                onOpenSubscription = { navController.navigate(SubscriptionRoute) },
+                onOpenNotificationSettings = { navController.navigate(NotificationsSettingsRoute) },
                 onSignedOut = onSignedOut,
             )
+            composable<NotificationsSettingsRoute> {
+                NotificationSettingsScreen(onNavigateBack = navController::popBackStack)
+            }
             businessScreens(navController)
             subscriptionScreen(navController)
             savedItemsScreen(navController)

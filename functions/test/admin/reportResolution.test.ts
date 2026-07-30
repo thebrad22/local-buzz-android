@@ -67,6 +67,27 @@ describe("planReportResolution", () => {
     expect(plan.accountStatusUpdate).toBe("active");
   });
 
+  it("suspend_user with a suspensionExpiresAt plans a temporary suspension, not a permanent one", () => {
+    const plan = planReportResolution("user", "suspend_user", "repeat offender", undefined, "2030-01-01T00:00:00.000Z");
+    expect(plan.accountStatusUpdate).toBe("suspended");
+    expect(plan.suspensionExpiresAt?.toDate().toISOString()).toBe("2030-01-01T00:00:00.000Z");
+  });
+
+  it("suspend_user without a suspensionExpiresAt plans an indefinite suspension (explicit null, not omitted)", () => {
+    const plan = planReportResolution("user", "suspend_user", "repeat offender", undefined);
+    expect(plan.suspensionExpiresAt).toBeNull();
+  });
+
+  it("reactivate_user never carries a suspensionExpiresAt (field is entirely absent, not null)", () => {
+    const plan = planReportResolution("user", "reactivate_user", undefined, undefined);
+    expect(plan.suspensionExpiresAt).toBeUndefined();
+  });
+
+  it("non-account actions never carry a suspensionExpiresAt", () => {
+    const plan = planReportResolution("event", "dismiss", undefined, undefined);
+    expect(plan.suspensionExpiresAt).toBeUndefined();
+  });
+
   it("rejects an unknown reportable entityType for hide/remove/restore", () => {
     expect(() => planReportResolution("comment", "hide", undefined, undefined)).toThrow(ReportResolutionValidationError);
   });
