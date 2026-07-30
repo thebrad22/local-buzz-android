@@ -3,6 +3,7 @@ package com.localbuzz.app.feature.explore
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
 import com.localbuzz.app.core.firebase.AnalyticsLogger
+import com.localbuzz.app.data.datasource.eventdiscovery.LocationDiscoveryTrigger
 import com.localbuzz.app.data.datasource.explore.ExploreDestinationStore
 import com.localbuzz.app.data.datasource.explore.RecentSearchesStore
 import com.localbuzz.app.domain.error.DomainError
@@ -44,6 +45,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.mock
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -224,6 +226,7 @@ class ExploreViewModelTest {
     private lateinit var recentSearchesStore: FakeRecentSearchesStore
     private lateinit var exploreRepository: FakeExploreRepository
     private lateinit var analyticsLogger: FakeAnalyticsLogger
+    private lateinit var locationDiscoveryTrigger: LocationDiscoveryTrigger
 
     @Before
     fun setUp() {
@@ -236,6 +239,7 @@ class ExploreViewModelTest {
         recentSearchesStore = FakeRecentSearchesStore()
         exploreRepository = FakeExploreRepository()
         analyticsLogger = FakeAnalyticsLogger()
+        locationDiscoveryTrigger = mock()
     }
 
     @After
@@ -254,6 +258,7 @@ class ExploreViewModelTest {
             recentSearchesStore = recentSearchesStore,
             searchAndFilterExploreResultsUseCase = useCase,
             analyticsLogger = analyticsLogger,
+            locationDiscoveryTrigger = locationDiscoveryTrigger,
             clock = fixedClock,
             savedStateHandle = savedStateHandle,
         )

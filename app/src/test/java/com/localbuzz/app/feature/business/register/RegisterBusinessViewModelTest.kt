@@ -1,7 +1,9 @@
 package com.localbuzz.app.feature.business.register
 
+import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
 import com.localbuzz.app.domain.error.DomainResult
+import com.localbuzz.app.domain.model.GeoLocation
 import com.localbuzz.app.domain.model.LocationAccuracyCategory
 import com.localbuzz.app.domain.model.LocationSelection
 import com.localbuzz.app.domain.model.LocationSource
@@ -38,7 +40,8 @@ class RegisterBusinessViewModelTest {
         businessRepo: FakeBusinessRepository = FakeBusinessRepository(),
         pointerStore: FakeBusinessRegistrationPointerStore = FakeBusinessRegistrationPointerStore(),
         geocodingRepo: FakeGeocodingRepository = FakeGeocodingRepository(),
-    ) = RegisterBusinessViewModel(managementRepo, businessRepo, geocodingRepo, FakeAuthRepository(), pointerStore)
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    ) = RegisterBusinessViewModel(savedStateHandle, managementRepo, businessRepo, geocodingRepo, FakeAuthRepository(), pointerStore)
 
     @Test
     fun `identity step requires name, category, and description`() = runTest(dispatcher.scheduler) {
@@ -184,5 +187,39 @@ class RegisterBusinessViewModelTest {
 
         assertThat(viewModel.uiState.value.step).isEqualTo(RegisterBusinessUiState.STEP_IDENTITY)
         assertThat(viewModel.uiState.value.transientMessage).isNotNull()
+    }
+
+    @Test
+    fun `a claimed business-discovery candidate prefills the wizard's fields`() = runTest(dispatcher.scheduler) {
+        val savedStateHandle = SavedStateHandle(
+            mapOf(
+                "prefillName" to "Main Street Cafe",
+                "prefillCategory" to "food",
+                "prefillDescription" to "A neighborhood cafe.",
+                "prefillPhone" to "555-0100",
+                "prefillAddressLine1" to "123 Main St, Denver, CO",
+                "prefillLatitude" to 39.7392,
+                "prefillLongitude" to -104.9903,
+            ),
+        )
+        val viewModel = buildViewModel(savedStateHandle = savedStateHandle)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertThat(state.name).isEqualTo("Main Street Cafe")
+        assertThat(state.category).isEqualTo(BusinessCategory.FOOD)
+        assertThat(state.description).isEqualTo("A neighborhood cafe.")
+        assertThat(state.phone).isEqualTo("555-0100")
+        assertThat(state.addressLine1).isEqualTo("123 Main St, Denver, CO")
+        assertThat(state.geo).isEqualTo(GeoLocation(39.7392, -104.9903))
+    }
+
+    @Test
+    fun `no prefill leaves the wizard's fields blank`() = runTest(dispatcher.scheduler) {
+        val viewModel = buildViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.name).isEmpty()
+        assertThat(viewModel.uiState.value.category).isNull()
     }
 }

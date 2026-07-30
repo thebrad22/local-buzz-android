@@ -1,0 +1,18 @@
+excluded:
+  - Pods
+  - .build
+  - DerivedData
+
+opt_in_rules:
+  - empty_count
+  - closure_spacing
+  - explicit_init
+
+line_length:
+  warning: 140
+  error: 200
+
+identifier_name:
+  min_length: 2
+  excluded:
+    - id

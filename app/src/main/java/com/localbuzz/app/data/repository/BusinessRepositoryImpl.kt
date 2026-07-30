@@ -11,6 +11,7 @@ import com.localbuzz.app.data.datasource.firestore.firestoreObserve
 import com.localbuzz.app.data.datasource.firestore.snapshotFlow
 import com.localbuzz.app.data.dto.BusinessDto
 import com.localbuzz.app.data.mapper.businessCreateMap
+import com.localbuzz.app.data.mapper.businessDiscoveryCreateMap
 import com.localbuzz.app.data.mapper.businessProfileUpdateMap
 import com.localbuzz.app.data.mapper.businessVerificationRequestCreateMap
 import com.localbuzz.app.data.mapper.toDomain
@@ -18,6 +19,7 @@ import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.error.getOrNull
 import com.localbuzz.app.domain.model.Address
 import com.localbuzz.app.domain.model.Business
+import com.localbuzz.app.domain.model.BusinessHours
 import com.localbuzz.app.domain.model.BusinessStatus
 import com.localbuzz.app.domain.model.CachedValue
 import com.localbuzz.app.domain.model.BusinessVerificationRequestMethod
@@ -79,6 +81,35 @@ class BusinessRepositoryImpl @Inject constructor(
         val map = businessCreateMap(
             ownerUid, name, normalizedName, slug, category, description, email, phone, websiteUrl,
             socialLinks, address, geo, geohash, city, state, country, timezone,
+        )
+        val reference = firestoreLazy.get().collection(FirestorePaths.BUSINESSES).document()
+        reference.set(map).await()
+        reference.id
+    }
+
+    override suspend fun createDiscoveredBusiness(
+        ownerUid: String,
+        name: String,
+        normalizedName: String,
+        slug: String,
+        category: String,
+        description: String?,
+        email: String?,
+        phone: String?,
+        websiteUrl: String?,
+        geo: GeoLocation,
+        geohash: String,
+        city: String?,
+        state: String?,
+        country: String?,
+        sourceUrl: String,
+        sourceName: String,
+        confidence: Double,
+        hours: BusinessHours?,
+    ): DomainResult<String> = firestoreCall(firebaseAvailability, dispatcherProvider) {
+        val map = businessDiscoveryCreateMap(
+            ownerUid, name, normalizedName, slug, category, description, email, phone, websiteUrl,
+            geo, geohash, city, state, country, sourceUrl, sourceName, confidence, hours,
         )
         val reference = firestoreLazy.get().collection(FirestorePaths.BUSINESSES).document()
         reference.set(map).await()

@@ -1,6 +1,7 @@
 package com.localbuzz.app.feature.business.register
 
 import androidx.core.net.toUri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.localbuzz.app.data.repository.BusinessManagementRepository
@@ -8,6 +9,7 @@ import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.model.Address
 import com.localbuzz.app.domain.model.BusinessHours
 import com.localbuzz.app.domain.model.DayHours
+import com.localbuzz.app.domain.model.GeoLocation
 import com.localbuzz.app.domain.model.OpeningInterval
 import com.localbuzz.app.domain.model.SocialLinks
 import com.localbuzz.app.domain.repository.AuthRepository
@@ -26,12 +28,22 @@ import javax.inject.Inject
 
 @HiltViewModel
 class RegisterBusinessViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val businessManagementRepository: BusinessManagementRepository,
     private val businessRepository: BusinessRepository,
     private val geocodingRepository: GeocodingRepository,
     private val authRepository: AuthRepository,
     private val pointerStore: BusinessRegistrationPointerStore,
 ) : ViewModel() {
+
+    /**
+     * Optional prefill from a claimed [com.localbuzz.app.domain.usecase.businessDiscovery.DiscoveredBusinessCandidate]
+     * (`BusinessManagementRoutes.RegisterBusiness`'s own optional fields) —
+     * only ever applied when there's no in-progress draft to resume
+     * instead (see [resumeDraftIfAny]). Never applied a second time: this
+     * is read once at construction, not observed.
+     */
+    private val prefill = RegisterBusinessPrefill.fromSavedStateHandle(savedStateHandle)
 
     private val _uiState = MutableStateFlow(RegisterBusinessUiState())
     val uiState: StateFlow<RegisterBusinessUiState> = _uiState.asStateFlow()
@@ -80,13 +92,13 @@ class RegisterBusinessViewModel @Inject constructor(
     private fun resumeDraftIfAny() {
         val currentUid = uid
         if (currentUid == null) {
-            _uiState.update { it.copy(isLoadingDraft = false) }
+            _uiState.update { it.copy(isLoadingDraft = false).withPrefill() }
             return
         }
         viewModelScope.launch {
             val pointer = pointerStore.load(currentUid)
             if (pointer == null) {
-                _uiState.update { it.copy(isLoadingDraft = false) }
+                _uiState.update { it.copy(isLoadingDraft = false).withPrefill() }
                 return@launch
             }
             when (val result = businessRepository.getBusiness(pointer.businessId)) {
@@ -325,6 +337,21 @@ class RegisterBusinessViewModel @Inject constructor(
             remoteUrl?.let { businessManagementRepository.deleteUploadedAsset(it) }
             businessManagementRepository.removeCover(businessId)
         }
+    }
+
+    /** Applied only on a fresh wizard (no draft resumed) -- claiming a discovered business only ever seeds the wizard's initial fields, never overwrites an in-progress draft. */
+    private fun RegisterBusinessUiState.withPrefill(): RegisterBusinessUiState {
+        val p = prefill ?: return this
+        return copy(
+            name = p.name,
+            category = p.category,
+            description = p.description.orEmpty(),
+            email = p.email.orEmpty(),
+            phone = p.phone.orEmpty(),
+            websiteUrl = p.websiteUrl.orEmpty(),
+            addressLine1 = p.addressLine1.orEmpty(),
+            geo = p.geo,
+        )
     }
 }
 

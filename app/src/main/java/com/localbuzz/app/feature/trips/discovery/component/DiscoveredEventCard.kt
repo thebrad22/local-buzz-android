@@ -17,12 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.localbuzz.app.R
+import com.localbuzz.app.core.designsystem.component.AsyncImageCard
 import com.localbuzz.app.core.designsystem.component.PrimaryButton
 import com.localbuzz.app.core.designsystem.component.SecondaryButton
 import com.localbuzz.app.core.designsystem.theme.LocalBuzzDimens
 import com.localbuzz.app.domain.usecase.trips.discovery.DiscoveredEventCandidate
 import com.localbuzz.app.domain.usecase.trips.discovery.EventDiscoveryVerificationStatus
+import com.localbuzz.app.feature.trips.discovery.discoveryAccent
 import com.localbuzz.app.feature.trips.discovery.discoveryDisplayName
+import com.localbuzz.app.feature.trips.discovery.discoveryIcon
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -51,54 +54,61 @@ fun DiscoveredEventCard(
     val dateTimeText = zoned.format(DateTimeFormatter.ofPattern("EEE, MMM d 'at' h:mm a"))
 
     Card(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(LocalBuzzDimens.space16), verticalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space4)) {
-            Text(text = candidate.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(text = dateTimeText, style = MaterialTheme.typography.bodyMedium)
-            candidate.venueName?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
-            candidate.address?.let { Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space8)) {
-                candidate.category?.let {
-                    AssistChip(onClick = {}, enabled = false, label = { Text(it.discoveryDisplayName()) })
-                }
-                candidate.displayCost?.let {
-                    AssistChip(onClick = {}, enabled = false, label = { Text(it) })
-                }
-            }
-
-            Row(
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space4),
-            ) {
-                Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.padding(end = LocalBuzzDimens.space4))
-                Text(
-                    text = "${stringResource(R.string.discovery_information_from_source)}: ${candidate.sourceName}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            val status = candidate.verificationStatus.statusText()
-            Text(
-                text = status.text,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (status.isPositive) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+        Column {
+            AsyncImageCard(
+                contentDescription = candidate.title,
+                placeholderIcon = candidate.category.discoveryIcon(),
+                accent = candidate.category.discoveryAccent(),
             )
+            Column(modifier = Modifier.padding(LocalBuzzDimens.space16), verticalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space4)) {
+                Text(text = candidate.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(text = dateTimeText, style = MaterialTheme.typography.bodyMedium)
+                candidate.venueName?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+                candidate.address?.let { Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = LocalBuzzDimens.space8),
-                horizontalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space8),
-            ) {
-                SecondaryButton(text = "Verify Details", onClick = onVerifyDetails, modifier = Modifier.weight(1f))
-                PrimaryButton(
-                    text = if (alreadySaved) "Saved" else "Save to Trip",
-                    onClick = onSave,
-                    enabled = !alreadySaved && !isSaving,
-                    isLoading = isSaving,
-                    modifier = Modifier.weight(1f),
+                Row(horizontalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space8)) {
+                    candidate.category?.let {
+                        AssistChip(onClick = {}, enabled = false, label = { Text(it.discoveryDisplayName()) })
+                    }
+                    candidate.displayCost?.let {
+                        AssistChip(onClick = {}, enabled = false, label = { Text(it) })
+                    }
+                }
+
+                Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space4),
+                ) {
+                    Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.padding(end = LocalBuzzDimens.space4))
+                    Text(
+                        text = "${stringResource(R.string.discovery_information_from_source)}: ${candidate.sourceName}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                val status = candidate.verificationStatus.statusText()
+                Text(
+                    text = status.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (status.isPositive) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = LocalBuzzDimens.space8),
+                    horizontalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space8),
+                ) {
+                    SecondaryButton(text = "Verify Details", onClick = onVerifyDetails, modifier = Modifier.weight(1f))
+                    PrimaryButton(
+                        text = if (alreadySaved) "Saved" else "Save to Trip",
+                        onClick = onSave,
+                        enabled = !alreadySaved && !isSaving,
+                        isLoading = isSaving,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }

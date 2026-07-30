@@ -69,6 +69,32 @@ interface EventRepository {
         capacity: Int?,
     ): DomainResult<String>
 
+    /** Auto-publishes a Gemini-discovered event straight to `status = 'published'`
+     * (see `eventDiscoveryCreateMap`'s doc comment) so it shows up in
+     * Home/Explore without a claim step. Requires [geo] -- an event with no
+     * coordinates can't be placed in the geohash-indexed feed query. */
+    suspend fun createDiscoveredEvent(
+        ownerUid: String,
+        title: String,
+        normalizedTitle: String,
+        description: String?,
+        category: EventCategory,
+        organizerName: String?,
+        venueName: String?,
+        geo: GeoLocation,
+        geohash: String,
+        city: String?,
+        state: String?,
+        country: String?,
+        startAt: Instant,
+        endAt: Instant?,
+        cost: Cost?,
+        ticketUrl: String?,
+        sourceUrl: String,
+        sourceName: String,
+        confidence: Double,
+    ): DomainResult<String>
+
     suspend fun publishEvent(eventId: String): DomainResult<Unit>
     suspend fun cancelEvent(eventId: String): DomainResult<Unit>
 

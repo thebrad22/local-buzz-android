@@ -19,7 +19,7 @@ Location + radius summary row (source description, "Within N miles", Change)
 Offline/stale banner (only when offlineState != ONLINE_FRESH)
 Category chip row
 Recommended Near You     (horizontal rail, mixed events/specials/businesses)
-Happening Today          (horizontal rail, events only)
+Happening Soon           (horizontal rail, events only, next 5 days)
 This Weekend             (horizontal rail, events only)
 Nearby Specials          (horizontal rail, specials only)
 New Local Businesses     (horizontal rail, businesses only)
@@ -106,10 +106,11 @@ scans a whole collection — see §6 for why this still isn't a "real" cursor.
 
 `domain/time/HomeDateRanges.kt` — pure, `Clock`-injected, `java.time`-only.
 
-- **Today** = `[start-of-day, end-of-day)` in the *active discovery
-  location's* timezone (`HomeUiState.activeTimezoneId`, resolved from the
-  selected `LocationSelection.timezone`, falling back to the device zone
-  only if that's missing).
+- **Happening Soon** = `[start-of-today, end-of-day 4 days from now]` (a
+  rolling 5-day window, today inclusive) in the *active discovery location's*
+  timezone (`HomeUiState.activeTimezoneId`, resolved from the selected
+  `LocationSelection.timezone`, falling back to the device zone only if
+  that's missing). `HomeDateRanges.next5DaysRange`.
 - **This Weekend** = **Friday 17:00 through Sunday 23:59:59**, in the same
   zone. If "now" is a Saturday or Sunday, the range is the *already-started*
   current weekend (last Friday), not next week's; Monday–Friday resolves to

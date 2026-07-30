@@ -161,12 +161,20 @@ service cloud.firestore {
         (isSignedIn() && (resource.data.ownerUid == request.auth.uid || request.auth.uid in resource.data.managerUids)) ||
         isAdmin();
 
+      // Two create shapes: (1) normal owner-authored draft, unverified, or
+      // (2) Gemini-discovery-sourced, auto-published straight to 'active'
+      // but still 'unverified' -- see `businessDiscoveryCreateMap`'s doc
+      // comment (BusinessMapper.kt) for why this exists and its known gaps.
       allow create: if isSignedIn() &&
-        request.resource.data.ownerUid == request.auth.uid &&
         request.resource.data.managerUids == [] &&
         request.resource.data.verificationStatus == 'unverified' &&
-        request.resource.data.status == 'draft' &&
-        isValidString(request.resource.data.name, 1, 120);
+        isValidString(request.resource.data.name, 1, 120) &&
+        (
+          (request.resource.data.ownerUid == request.auth.uid &&
+            request.resource.data.status == 'draft') ||
+          (request.resource.data.get('source', null) == 'gemini_discovery' &&
+            request.resource.data.status == 'active')
+        );
 
       // verificationStatus / verificationMethod / managerUids / suspended
       // status are never in this allowlist for owner/manager — server- or
@@ -209,16 +217,26 @@ service cloud.firestore {
         (resource.data.get('businessId', null) != null && controlsBusiness(resource.data.businessId)) ||
         isAdmin();
 
+      // Two create shapes: (1) normal owner-authored draft, unverified, or
+      // (2) Gemini-discovery-sourced, auto-published straight to
+      // 'published' but still 'unverified' -- mirrors `businesses`'
+      // discovery branch exactly, see `eventDiscoveryCreateMap`'s doc
+      // comment (EventMapper.kt) for why this exists and its known gaps.
       allow create: if isSignedIn() &&
-        request.resource.data.ownerUid == request.auth.uid &&
-        (request.resource.data.get('businessId', null) == null || controlsBusiness(request.resource.data.businessId)) &&
-        request.resource.data.status == 'draft' &&
         request.resource.data.verificationStatus == 'unverified' &&
-        request.resource.data.sourceType == 'business' &&
         request.resource.data.sponsored == false &&
         request.resource.data.popularityScore == 0 &&
         (request.resource.data.get('endAt', null) == null || request.resource.data.endAt > request.resource.data.startAt) &&
-        isValidString(request.resource.data.title, 1, 150);
+        isValidString(request.resource.data.title, 1, 150) &&
+        (
+          (request.resource.data.ownerUid == request.auth.uid &&
+            (request.resource.data.get('businessId', null) == null || controlsBusiness(request.resource.data.businessId)) &&
+            request.resource.data.status == 'draft' &&
+            request.resource.data.sourceType == 'business') ||
+          (request.resource.data.get('source', null) == 'gemini_discovery' &&
+            request.resource.data.status == 'published' &&
+            request.resource.data.sourceType == 'external')
+        );
 
       // source*/verificationStatus/sponsored/popularityScore are never in
       // this allowlist — server-only (SECURITY.md).
@@ -398,9 +416,76 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /externalBusinessSearchCache/{cacheId} {
+      allow read, write: if false;
+    }
+
+    // businessDiscoverySearchCount/eventDiscoverySearchCount/updatedAt are
+    // client-writable (owner only) -- see BusinessDiscoveryQuotaClient.kt /
+    // EventDiscoveryQuotaClient.kt. Every other AI-usage field (searchCount,
+    // optimizationCount, businessCopyCount, tokenEstimate, ...) stays
+    // server/Admin-SDK-only, since only these two discovery features moved
+    // off a trusted Cloud Function (no Blaze plan -- see
+    // functions/src/functions/gemini/discoverExternalBusinesses.ts's doc
+    // comment). This is a *soft*, client-enforced quota: it stops the app's
+    // own normal UI from writing anything but a same-day +1 increment, but
+    // can't stop a determined attacker who extracted the Gemini key from the
+    // APK from calling Gemini directly and skipping this write entirely.
+    // The two counters are independent OR-branches (not one combined
+    // condition) since either feature's quota client can be the one that
+    // first creates today's doc, or later adds its own field to an existing
+    // one -- see each branch's `.get(field, 0)` default for "field doesn't
+    // exist yet" on that second case.
+    // discoveryRuns/{locationKey} -- cross-user "weekly event discovery
+    // already ran for this location" marker (LocationDiscoveryTrigger.kt).
+    // locationKey is a coarse (~0.6km) geohash bucket the client computes
+    // from coordinates, never a free-form string. Any signed-in user is
+    // allowed to win the claim race on a missing/stale bucket -- that's the
+    // point (whichever user opens that location first each week triggers
+    // discovery for everyone) -- but the staleness check on update stops a
+    // client from re-claiming an already-fresh doc just to force extra
+    // Gemini calls. Same soft/client-enforced caveat as `aiUsage` below:
+    // stops the app's own normal UI, not a determined attacker skipping this
+    // write entirely.
+    match /discoveryRuns/{locationKey} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+        request.resource.data.keys().hasOnly(['lastRunAt', 'locationLabel']) &&
+        request.resource.data.lastRunAt == request.time &&
+        isValidString(request.resource.data.locationLabel, 1, 200);
+
+      allow update: if isSignedIn() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastRunAt', 'locationLabel']) &&
+        request.resource.data.lastRunAt == request.time &&
+        isValidString(request.resource.data.locationLabel, 1, 200) &&
+        request.time > resource.data.lastRunAt + duration.value(7, 'd');
+
+      allow delete: if false;
+    }
+
     match /aiUsage/{uid}/days/{yyyyMMdd} {
       allow read: if isOwner(uid);
-      allow write: if false;
+
+      allow create: if isOwner(uid) &&
+        (
+          (request.resource.data.keys().hasOnly(['businessDiscoverySearchCount', 'updatedAt']) &&
+            request.resource.data.businessDiscoverySearchCount == 1) ||
+          (request.resource.data.keys().hasOnly(['eventDiscoverySearchCount', 'updatedAt']) &&
+            request.resource.data.eventDiscoverySearchCount == 1)
+        );
+
+      allow update: if isOwner(uid) &&
+        (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['businessDiscoverySearchCount', 'updatedAt']) &&
+            request.resource.data.businessDiscoverySearchCount == resource.data.get('businessDiscoverySearchCount', 0) + 1 &&
+            request.resource.data.businessDiscoverySearchCount <= 25) ||
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['eventDiscoverySearchCount', 'updatedAt']) &&
+            request.resource.data.eventDiscoverySearchCount == resource.data.get('eventDiscoverySearchCount', 0) + 1 &&
+            request.resource.data.eventDiscoverySearchCount <= 25)
+        );
+
+      allow delete: if false;
     }
 
     match /moderationQueue/{itemId} {

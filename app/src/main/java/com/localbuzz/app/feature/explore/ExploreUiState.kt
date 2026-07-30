@@ -2,6 +2,7 @@ package com.localbuzz.app.feature.explore
 
 import androidx.annotation.StringRes
 import com.localbuzz.app.R
+import com.localbuzz.app.domain.model.GeoLocation
 import com.localbuzz.app.domain.model.LocationAccuracyCategory
 import com.localbuzz.app.domain.model.LocationSelection
 import com.localbuzz.app.domain.model.LocationSource
@@ -46,6 +47,8 @@ data class ExploreActiveLocationUi(
     val source: LocationSource,
     val accuracyCategory: LocationAccuracyCategory,
     val isDefault: Boolean,
+    /** Nullable for the same reason [LocationSelection.geo] is -- a deferred or ungeocodable manual entry. Added so business discovery (`ExploreDiscoverBusinessesPrompt`) can seed its own search from Explore's current location without re-resolving it. */
+    val geo: GeoLocation? = null,
 )
 
 data class ExploreDestinationSheetUi(
@@ -155,7 +158,7 @@ sealed interface ExploreUiAction {
 }
 
 internal fun LocationSelection.toActiveLocationUi(isDefault: Boolean) =
-    ExploreActiveLocationUi(label = label, source = source, accuracyCategory = accuracyCategory, isDefault = isDefault)
+    ExploreActiveLocationUi(label = label, source = source, accuracyCategory = accuracyCategory, isDefault = isDefault, geo = geo)
 
 internal fun ExploreShortcut.toFilters(base: ExploreFilters): ExploreFilters = when (this) {
     ExploreShortcut.TODAY -> base.copy(dateFilter = ExploreDateFilter.Today)

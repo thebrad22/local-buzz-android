@@ -31,6 +31,9 @@ serializationJson = "1.7.3"
 # Imaging
 coil = "3.5.0"
 
+# Networking (direct Gemini REST calls — see BusinessDiscovery's client-side pipeline)
+okhttp = "4.12.0"
+
 # Location / Maps (prepared for later chunk, not wired to permissions yet)
 playServicesLocation = "21.3.0"
 playServicesMaps = "19.0.0"
@@ -96,6 +99,8 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 play-services-maps = { group = "com.google.android.gms", name = "play-services-maps", version.ref = "playServicesMaps" }

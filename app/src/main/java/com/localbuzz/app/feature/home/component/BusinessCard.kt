@@ -23,17 +23,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.localbuzz.app.core.designsystem.component.AsyncImageCard
+import com.localbuzz.app.core.designsystem.component.PlaceholderAccent
 import com.localbuzz.app.core.designsystem.icon.LocalBuzzIcons
 import com.localbuzz.app.core.designsystem.theme.LocalBuzzDimens
 import com.localbuzz.app.core.designsystem.theme.LocalBuzzShapes
 import com.localbuzz.app.core.designsystem.theme.LocalBuzzTheme
 import com.localbuzz.app.domain.model.Business
 import com.localbuzz.app.domain.model.BusinessVerificationStatus
+import com.localbuzz.app.domain.model.EventCategory
+import com.localbuzz.app.feature.business.discovery.businessDiscoveryCategoryAccent
+import com.localbuzz.app.feature.business.discovery.businessDiscoveryCategoryIcon
 import com.localbuzz.app.feature.home.format.BusinessOpenState
 import com.localbuzz.app.feature.home.format.DistanceFormatter
+import com.localbuzz.app.feature.trips.discovery.discoveryAccent
+import com.localbuzz.app.feature.trips.discovery.discoveryIcon
 
 /** Grouped actions for [BusinessCard] — [onCall]/[onWebsite] are `null` when
  * the business has no phone/website on file, in which case that menu item
@@ -89,7 +96,12 @@ fun BusinessCard(
         tonalElevation = 1.dp,
     ) {
         Column {
-            AsyncImageCard(contentDescription = business.name, imageUrl = business.coverImageUrl ?: business.logoUrl)
+            AsyncImageCard(
+                contentDescription = business.name,
+                imageUrl = business.coverImageUrl ?: business.logoUrl,
+                placeholderIcon = businessCategoryIcon(business.category),
+                accent = businessCategoryAccent(business.category),
+            )
             Column(modifier = Modifier.padding(LocalBuzzDimens.space12)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -146,6 +158,33 @@ fun BusinessCard(
             }
         }
     }
+}
+
+/**
+ * [Business.category] is free text drawn from one of two taxonomies: the
+ * registration wizard's [com.localbuzz.app.domain.usecase.business.BusinessCategory]
+ * (which reuses [EventCategory]'s exact string vocabulary -- see that enum's
+ * doc comment) for owner-registered businesses, or the separate Gemini
+ * discovery-only vocabulary (`restaurant`, `cafe`, ...) for auto-published
+ * discovered businesses. Tries the registered vocabulary first since it's
+ * the richer icon set; falls back to the discovery vocabulary (which
+ * defaults to a generic store icon) for anything that doesn't match.
+ */
+private fun businessCategoryIcon(category: String): ImageVector {
+    val asEventCategory = EventCategory.fromValue(category)
+    if (asEventCategory != EventCategory.UNKNOWN && asEventCategory != EventCategory.OTHER) {
+        return asEventCategory.discoveryIcon()
+    }
+    return businessDiscoveryCategoryIcon(category)
+}
+
+/** Mirrors [businessCategoryIcon]'s same two-taxonomy fallback, for [AsyncImageCard]'s placeholder tint. */
+private fun businessCategoryAccent(category: String): PlaceholderAccent {
+    val asEventCategory = EventCategory.fromValue(category)
+    if (asEventCategory != EventCategory.UNKNOWN && asEventCategory != EventCategory.OTHER) {
+        return asEventCategory.discoveryAccent()
+    }
+    return businessDiscoveryCategoryAccent(category)
 }
 
 @Composable

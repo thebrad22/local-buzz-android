@@ -3,6 +3,7 @@ package com.localbuzz.app.domain.repository
 import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.model.Address
 import com.localbuzz.app.domain.model.Business
+import com.localbuzz.app.domain.model.BusinessHours
 import com.localbuzz.app.domain.model.BusinessVerificationRequestMethod
 import com.localbuzz.app.domain.model.CachedValue
 import com.localbuzz.app.domain.model.Event
@@ -47,6 +48,31 @@ interface BusinessRepository {
         state: String?,
         country: String?,
         timezone: String?,
+    ): DomainResult<String>
+
+    /** Auto-publishes a Gemini-discovered business straight to `status = 'active'`
+     * (see `businessDiscoveryCreateMap`'s doc comment) so it shows up in
+     * Home/Explore without a claim step. Requires [geo] -- a business with no
+     * coordinates can't be placed in the geohash-indexed feed query. */
+    suspend fun createDiscoveredBusiness(
+        ownerUid: String,
+        name: String,
+        normalizedName: String,
+        slug: String,
+        category: String,
+        description: String?,
+        email: String?,
+        phone: String?,
+        websiteUrl: String?,
+        geo: GeoLocation,
+        geohash: String,
+        city: String?,
+        state: String?,
+        country: String?,
+        sourceUrl: String,
+        sourceName: String,
+        confidence: Double,
+        hours: BusinessHours? = null,
     ): DomainResult<String>
 
     suspend fun updateBusinessProfile(

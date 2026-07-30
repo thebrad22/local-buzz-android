@@ -18,3 +18,11 @@
 # Has no effect on release builds, which always disable emulator mode
 # regardless of this value (see app/build.gradle.kts / FIREBASE_SETUP.md).
 # LOCALBUZZ_USE_FIREBASE_EMULATORS=true
+
+# Gemini API key (Google AI Studio, https://aistudio.google.com/apikey) used
+# for direct-from-client business discovery (Explore -> "Discover businesses").
+# This key ships inside the built APK -- restrict it in Google Cloud Console
+# to this app's package name + signing certificate SHA-1 before using it in
+# anything beyond local debug builds. Leave unset and the feature reports
+# "not set up yet" instead of failing.
+# GEMINI_API_KEY=

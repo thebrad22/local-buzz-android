@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.com.localbuzz.app"],
+        "components": [
+          { "/": "/events/*" },
+          { "/": "/specials/*" },
+          { "/": "/businesses/*" }
+        ]
+      }
+    ]
+  }
+}

@@ -58,6 +58,7 @@ fun ExploreResultsRoute(
     onOpenSpecial: (String) -> Unit,
     onOpenBusiness: (String) -> Unit,
     onOpenReport: (String, String) -> Unit,
+    onDiscoverBusinesses: () -> Unit,
     viewModel: ExploreViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -71,6 +72,7 @@ fun ExploreResultsRoute(
         onOpenSpecial = onOpenSpecial,
         onOpenBusiness = onOpenBusiness,
         onOpenReport = onOpenReport,
+        onDiscoverBusinesses = onDiscoverBusinesses,
     )
 }
 
@@ -86,6 +88,7 @@ private fun ExploreResultsScreen(
     onOpenSpecial: (String) -> Unit,
     onOpenBusiness: (String) -> Unit,
     onOpenReport: (String, String) -> Unit,
+    onDiscoverBusinesses: () -> Unit,
 ) {
     val context = LocalContext.current
     Scaffold(
@@ -149,13 +152,18 @@ private fun ExploreResultsScreen(
                     onRetry = { onAction(ExploreUiAction.Retry) },
                     modifier = Modifier.fillMaxSize(),
                 )
-                ExploreResultsStatus.Empty -> EmptyState(
-                    title = stringResource(R.string.explore_no_results_title),
-                    description = stringResource(R.string.explore_no_results_description),
-                    primaryActionLabel = stringResource(R.string.explore_clear_filters_action),
-                    onPrimaryAction = { onAction(ExploreUiAction.FiltersCleared) },
+                ExploreResultsStatus.Empty -> Column(
                     modifier = Modifier.fillMaxSize().padding(LocalBuzzDimens.space16),
-                )
+                    verticalArrangement = Arrangement.spacedBy(LocalBuzzDimens.space16),
+                ) {
+                    EmptyState(
+                        title = stringResource(R.string.explore_no_results_title),
+                        description = stringResource(R.string.explore_no_results_description),
+                        primaryActionLabel = stringResource(R.string.explore_clear_filters_action),
+                        onPrimaryAction = { onAction(ExploreUiAction.FiltersCleared) },
+                    )
+                    ExploreDiscoverBusinessesPrompt(onClick = onDiscoverBusinesses)
+                }
                 is ExploreResultsStatus.Content -> {
                     Text(
                         text = pluralStringResource(
@@ -208,6 +216,12 @@ private fun ExploreResultsScreen(
                                 }
                             }
                         }
+                        item(key = "discover_businesses_prompt") {
+                            ExploreDiscoverBusinessesPrompt(
+                                onClick = onDiscoverBusinesses,
+                                modifier = Modifier.padding(top = LocalBuzzDimens.space8),
+                            )
+                        }
                     }
                 }
             }
@@ -229,6 +243,7 @@ private fun ExploreResultsScreenPreview() {
             onOpenSpecial = {},
             onOpenBusiness = {},
             onOpenReport = { _, _ -> },
+            onDiscoverBusinesses = {},
         )
     }
 }

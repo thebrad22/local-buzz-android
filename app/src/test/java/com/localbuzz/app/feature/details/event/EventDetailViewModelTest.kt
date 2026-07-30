@@ -9,6 +9,7 @@ import com.localbuzz.app.domain.error.DomainResult
 import com.localbuzz.app.domain.model.Address
 import com.localbuzz.app.domain.model.AuthUser
 import com.localbuzz.app.domain.model.Business
+import com.localbuzz.app.domain.model.BusinessHours
 import com.localbuzz.app.domain.model.BusinessVerificationRequestMethod
 import com.localbuzz.app.domain.model.CachedValue
 import com.localbuzz.app.domain.model.Cost
@@ -93,6 +94,12 @@ private class FakeEventRepository(initial: DomainResult<CachedValue<Event>>) : E
         startAt: Instant, endAt: Instant?, cost: Cost?, ticketUrl: String?, familyFriendly: Boolean?,
         ageRestriction: String?, capacity: Int?,
     ) = error("not needed")
+    override suspend fun createDiscoveredEvent(
+        ownerUid: String, title: String, normalizedTitle: String, description: String?, category: EventCategory,
+        organizerName: String?, venueName: String?, geo: GeoLocation, geohash: String, city: String?, state: String?,
+        country: String?, startAt: Instant, endAt: Instant?, cost: Cost?, ticketUrl: String?,
+        sourceUrl: String, sourceName: String, confidence: Double,
+    ) = error("not needed")
     override suspend fun publishEvent(eventId: String) = error("not needed")
     override suspend fun cancelEvent(eventId: String) = error("not needed")
     override suspend fun queryPublishedEventsNear(
@@ -114,6 +121,12 @@ private class FakeBusinessRepository : BusinessRepository {
         description: String?, email: String?, phone: String?, websiteUrl: String?, socialLinks: SocialLinks,
         address: Address?, geo: GeoLocation?, geohash: String?, city: String?, state: String?, country: String?,
         timezone: String?,
+    ) = error("not needed")
+    override suspend fun createDiscoveredBusiness(
+        ownerUid: String, name: String, normalizedName: String, slug: String, category: String,
+        description: String?, email: String?, phone: String?, websiteUrl: String?,
+        geo: GeoLocation, geohash: String, city: String?, state: String?, country: String?,
+        sourceUrl: String, sourceName: String, confidence: Double, hours: BusinessHours?,
     ) = error("not needed")
     override suspend fun updateBusinessProfile(
         businessId: String, name: String?, description: String?, email: String?, phone: String?,

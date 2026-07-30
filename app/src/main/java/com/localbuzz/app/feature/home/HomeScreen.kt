@@ -218,7 +218,7 @@ private fun HomeScreen(
 
                     if (!uiState.hidesTodaySection) {
                         feedSection(
-                            title = "Happening today",
+                            title = "Happening soon",
                             sectionState = uiState.today,
                             emptyTitle = "Nothing scheduled nearby yet",
                             emptyDescription = "Check back soon, increase your radius, or explore another city.",
