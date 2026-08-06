@@ -80,6 +80,21 @@ interface BusinessRepository {
         limit: Int = NearbyQueryDefaults.DEFAULT_LIMIT,
     ): DomainResult<NearbyQueryPage<Business>>
 
+    /**
+     * Claims an [com.localbuzz.app.domain.model.BusinessStatus.UNCLAIMED]
+     * business discovered by `discoverExternalBusinesses`
+     * (`BUSINESS_DISCOVERY.md`) — a Firestore transaction that verifies the
+     * doc is still unclaimed (`status == unclaimed`, `ownerUid == ""`
+     * sentinel) before setting `ownerUid = claimingUid` and `status =
+     * draft`, matching `firestore.rules`' narrow claim-transition allowlist
+     * exactly. `sourceType` is left untouched — claiming transfers
+     * ownership, not provenance. Fails with [com.localbuzz.app.domain.error.DomainError]
+     * if the business no longer exists or was already claimed by someone
+     * else (a benign, expected race — two users can discover and try to
+     * claim the same unclaimed listing).
+     */
+    suspend fun claimBusiness(businessId: String, claimingUid: String): DomainResult<Unit>
+
     suspend fun submitVerificationRequest(
         businessId: String,
         requesterUid: String,

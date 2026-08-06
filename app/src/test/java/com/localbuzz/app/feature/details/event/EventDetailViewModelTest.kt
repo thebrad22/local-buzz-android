@@ -128,6 +128,7 @@ private class FakeBusinessRepository : BusinessRepository {
     ) = error("not needed")
     override suspend fun getActiveEventsForBusiness(businessId: String, limit: Int) = error("not needed")
     override suspend fun getActiveSpecialsForBusiness(businessId: String, limit: Int) = error("not needed")
+    override suspend fun claimBusiness(businessId: String, claimingUid: String) = error("not needed")
 }
 
 private class FakeSavedItemRepository : SavedItemRepository {

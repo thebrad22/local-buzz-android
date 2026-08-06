@@ -23,7 +23,7 @@ class ProfileCompletenessTest {
         coverImageUrl: String? = null,
         category: String = "food",
     ) = Business(
-        id = "biz-1", schemaVersion = 1, ownerUid = "uid-1", managerUids = emptyList(),
+        id = "biz-1", schemaVersion = 1, ownerUid = "uid-1", managerUids = emptyList(), sourceType = com.localbuzz.app.domain.model.BusinessSourceType.USER_REGISTERED,
         name = "Joe's Diner", normalizedName = "joes diner", slug = "joes-diner", category = category,
         description = description, email = email, phone = phone, websiteUrl = websiteUrl,
         socialLinks = SocialLinks(), address = address, geo = null, geohash = null,

@@ -10,6 +10,7 @@ import com.localbuzz.app.data.dto.SpecialHoursOverrideDto
 import com.localbuzz.app.domain.model.Address
 import com.localbuzz.app.domain.model.Business
 import com.localbuzz.app.domain.model.BusinessHours
+import com.localbuzz.app.domain.model.BusinessSourceType
 import com.localbuzz.app.domain.model.BusinessStatus
 import com.localbuzz.app.domain.model.BusinessVerificationStatus
 import com.localbuzz.app.domain.model.DayHours
@@ -47,6 +48,7 @@ fun BusinessDto.toDomain(): Business = Business(
     schemaVersion = schemaVersion,
     ownerUid = ownerUid,
     managerUids = managerUids,
+    sourceType = BusinessSourceType.fromValue(sourceType),
     name = name,
     normalizedName = normalizedName,
     slug = slug,
@@ -108,6 +110,7 @@ fun businessCreateMap(
         "schemaVersion" to BusinessDto.CURRENT_SCHEMA_VERSION,
         "ownerUid" to ownerUid,
         "managerUids" to emptyList<String>(),
+        "sourceType" to com.localbuzz.app.domain.model.BusinessSourceType.USER_REGISTERED.value,
         "name" to name,
         "normalizedName" to normalizedName,
         "slug" to slug,
@@ -135,6 +138,20 @@ fun businessCreateMap(
         "publishedAt" to null,
     )
 }
+
+/**
+ * The claim transition — exactly the field allowlist `firestore.rules`'
+ * `businesses/{businessId}` claim `update` branch permits: `ownerUid` from
+ * the `""` sentinel to the claiming user, `status` from `unclaimed` to
+ * `draft`, plus `updatedAt`. `sourceType` is deliberately never touched
+ * here — it stays `external_discovered`, preserving provenance
+ * (`Business.sourceType`'s own doc comment).
+ */
+fun businessClaimMap(claimingUid: String): Map<String, Any?> = mapOf(
+    "ownerUid" to claimingUid,
+    "status" to BusinessStatus.DRAFT.value,
+    "updatedAt" to FieldValue.serverTimestamp(),
+)
 
 /** Owner/manager-editable profile fields — verification/status/managerUids are never included here. */
 fun businessProfileUpdateMap(

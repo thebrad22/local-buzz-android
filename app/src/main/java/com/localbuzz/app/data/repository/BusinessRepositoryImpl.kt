@@ -1,6 +1,7 @@
 package com.localbuzz.app.data.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.localbuzz.app.core.common.DispatcherProvider
 import com.localbuzz.app.core.firebase.FirebaseAvailability
@@ -10,6 +11,7 @@ import com.localbuzz.app.data.datasource.firestore.firestoreCall
 import com.localbuzz.app.data.datasource.firestore.firestoreObserve
 import com.localbuzz.app.data.datasource.firestore.snapshotFlow
 import com.localbuzz.app.data.dto.BusinessDto
+import com.localbuzz.app.data.mapper.businessClaimMap
 import com.localbuzz.app.data.mapper.businessCreateMap
 import com.localbuzz.app.data.mapper.businessProfileUpdateMap
 import com.localbuzz.app.data.mapper.businessVerificationRequestCreateMap
@@ -110,7 +112,12 @@ class BusinessRepositoryImpl @Inject constructor(
     ): DomainResult<NearbyQueryPage<Business>> = firestoreCall(firebaseAvailability, dispatcherProvider) {
         val collection = firestoreLazy.get().collection(FirestorePaths.BUSINESSES)
         val applyFilters: (Query) -> Query = { query ->
-            val statusFiltered = query.whereEqualTo("status", BusinessStatus.ACTIVE.value)
+            // `unclaimed` (Admin-SDK-written, `discoverExternalBusinesses` --
+            // `BUSINESS_DISCOVERY.md`) flows through the exact same query as
+            // `active` so a discovered business surfaces in Home/Explore's
+            // "Recommended near you" the same way any other business does --
+            // no separate fetch, no `HomeFeedRanker` special-casing.
+            val statusFiltered = query.whereIn("status", listOf(BusinessStatus.ACTIVE.value, BusinessStatus.UNCLAIMED.value))
             if (category != null) statusFiltered.whereEqualTo("category", category) else statusFiltered
         }
         val page = GeoQueryExecutor.queryWithinRadius(collection, applyFilters, centerLatitude, centerLongitude, radiusMiles, limit)
@@ -119,6 +126,27 @@ class BusinessRepositoryImpl @Inject constructor(
         }
         NearbyQueryPage(matches, page.isFromCache)
     }
+
+    override suspend fun claimBusiness(businessId: String, claimingUid: String): DomainResult<Unit> =
+        firestoreCall(firebaseAvailability, dispatcherProvider) {
+            val ref = firestoreLazy.get().document(FirestorePaths.businessDoc(businessId))
+            firestoreLazy.get().runTransaction { transaction ->
+                val snapshot = transaction.get(ref)
+                if (!snapshot.exists()) {
+                    throw FirebaseFirestoreException("Business not found", FirebaseFirestoreException.Code.NOT_FOUND)
+                }
+                val status = snapshot.getString("status")
+                val ownerUid = snapshot.getString("ownerUid")
+                if (status != BusinessStatus.UNCLAIMED.value || ownerUid != "") {
+                    // Matches `firestore.rules`' claim-transition precondition exactly --
+                    // already claimed (by this user racing themselves, or by someone else).
+                    throw FirebaseFirestoreException("Business is no longer unclaimed", FirebaseFirestoreException.Code.ABORTED)
+                }
+                transaction.update(ref, businessClaimMap(claimingUid))
+                null
+            }.await()
+            Unit
+        }
 
     override suspend fun submitVerificationRequest(
         businessId: String,

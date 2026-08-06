@@ -29,6 +29,7 @@ module.exports = {
     "<rootDir>/test/eventDiscovery/",
     "<rootDir>/test/notifications/",
     "<rootDir>/test/account/",
+    "<rootDir>/test/businessDiscovery/",
   ],
   clearMocks: true,
 };

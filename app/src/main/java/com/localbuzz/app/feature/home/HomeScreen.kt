@@ -113,6 +113,15 @@ fun HomeRoute(
             },
             onCallBusiness = { item -> item.business.phone?.let { ExternalIntents.launchCall(context, it) } },
             onOpenWebsite = { item -> item.business.websiteUrl?.let { ExternalIntents.launchWebsite(context, it) } },
+            // TODO(BUSINESS_DISCOVERY.md §6): navigate to
+            // `RegisterBusinessScreen(prefillBusinessId = item.business.id)`
+            // once `BusinessManagementGraph` is wired into `MainScreen.kt`'s
+            // root `NavHost` -- a pre-existing gap independent of this
+            // feature (`BusinessManagementGraph.kt`'s own doc comment). The
+            // "Claim this business" CTA renders and is wired down to this
+            // callback already; only the final navigation target is
+            // outstanding.
+            onClaimBusiness = {},
         )
     }
 

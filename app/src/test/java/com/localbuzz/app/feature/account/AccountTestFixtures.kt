@@ -92,7 +92,7 @@ fun testBlock(uid: String = "uid-1", blockedUid: String = "blocked-uid-1") =
     Block(uid = uid, blockedUid = blockedUid, schemaVersion = 1, createdAt = Instant.EPOCH)
 
 fun testBusiness(id: String = "business-1", ownerUid: String = "uid-1", name: String = "Joe's Diner") = Business(
-    id = id, schemaVersion = 1, ownerUid = ownerUid, managerUids = emptyList(), name = name,
+    id = id, schemaVersion = 1, ownerUid = ownerUid, managerUids = emptyList(), sourceType = com.localbuzz.app.domain.model.BusinessSourceType.USER_REGISTERED, name = name,
     normalizedName = name.lowercase(), slug = name.lowercase().replace(" ", "-"), category = "food_drink",
     description = null, email = null, phone = null, websiteUrl = null, socialLinks = SocialLinks(),
     address = null, geo = null, geohash = null, city = null, state = null, country = null, timezone = null,

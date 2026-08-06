@@ -3,6 +3,7 @@ package com.localbuzz.app.feature.business
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.localbuzz.app.feature.business.analytics.BusinessAnalyticsScreen
 import com.localbuzz.app.feature.business.dashboard.BusinessDashboardScreen
 import com.localbuzz.app.feature.business.edit.EditBusinessScreen
@@ -31,17 +32,25 @@ fun NavGraphBuilder.businessGraph(
     composable<BusinessManagementRoutes.BusinessList> {
         MyBusinessesScreen(
             onNavigateBack = { navController.popBackStack() },
-            onRegisterBusiness = { navController.navigate(BusinessManagementRoutes.RegisterBusiness) },
+            onRegisterBusiness = { navController.navigate(BusinessManagementRoutes.RegisterBusiness()) },
             onManageBusiness = { businessId -> navController.navigate(BusinessManagementRoutes.BusinessDashboard(businessId)) },
         )
     }
 
-    composable<BusinessManagementRoutes.RegisterBusiness> {
+    // A "Claim this business" CTA (`BusinessCard`'s `onClaim`, business
+    // detail screen's `onClaimBusiness`) is meant to reach this same route
+    // with `prefillBusinessId` set -- see `BUSINESS_DISCOVERY.md` §10 for
+    // why wiring those CTA callbacks to actually navigate here is a
+    // documented follow-up rather than fully built out this chunk (this
+    // graph isn't wired into `MainScreen.kt`'s root `NavHost` yet at all,
+    // independent of this feature -- see this file's own top doc comment).
+    composable<BusinessManagementRoutes.RegisterBusiness> { entry ->
+        val route = entry.toRoute<BusinessManagementRoutes.RegisterBusiness>()
         RegisterBusinessScreen(
             onNavigateBack = { navController.popBackStack() },
             onFinished = { businessId ->
                 navController.navigate(BusinessManagementRoutes.BusinessDashboard(businessId)) {
-                    popUpTo(BusinessManagementRoutes.RegisterBusiness) { inclusive = true }
+                    popUpTo(BusinessManagementRoutes.RegisterBusiness(route.prefillBusinessId)) { inclusive = true }
                 }
             },
         )

@@ -29,8 +29,13 @@ object BusinessManagementRoutes {
     @Serializable
     data object BusinessList
 
+    /** [prefillBusinessId], when non-null, is an
+     * [com.localbuzz.app.domain.model.BusinessStatus.UNCLAIMED] business the
+     * wizard should load and pre-fill from, submitting via
+     * `BusinessRepository.claimBusiness` instead of `createBusiness` on
+     * first save (`BUSINESS_DISCOVERY.md`'s "Claim this business" flow). */
     @Serializable
-    data object RegisterBusiness
+    data class RegisterBusiness(val prefillBusinessId: String? = null)
 
     @Serializable
     data class BusinessDashboard(val businessId: String)

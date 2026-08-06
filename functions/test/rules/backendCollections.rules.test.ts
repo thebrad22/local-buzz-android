@@ -32,6 +32,23 @@ describe("aiUsage/{uid}/days/{yyyyMMdd}", () => {
     const db = testEnv.authenticatedContext("user-1").firestore();
     await assertSucceeds(db.collection("aiUsage").doc("user-1").collection("days").doc("2026-07-20").get());
   });
+
+  it("ordinary users cannot write their own businessSearchCount either", async () => {
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertFails(
+      db.collection("aiUsage").doc("user-1").collection("days").doc("2026-07-20").set({ businessSearchCount: 999 }),
+    );
+  });
+
+  it("owner can read businessSearchCount alongside the other counters", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("aiUsage").doc("user-1").collection("days").doc("2026-07-20")
+        .set({ searchCount: 1, businessSearchCount: 2 });
+    });
+
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertSucceeds(db.collection("aiUsage").doc("user-1").collection("days").doc("2026-07-20").get());
+  });
 });
 
 describe("moderationQueue/{itemId}", () => {
@@ -141,5 +158,13 @@ describe("externalSearchCache/{cacheId}", () => {
     const db = testEnv.authenticatedContext("user-1").firestore();
     await assertFails(db.collection("externalSearchCache").doc("cache-1").set({ queryHash: "abc" }));
     await assertFails(db.collection("externalSearchCache").doc("cache-1").get());
+  });
+});
+
+describe("externalBusinessSearchCache/{cacheId}", () => {
+  it("ordinary users cannot read or write the external business search cache", async () => {
+    const db = testEnv.authenticatedContext("user-1").firestore();
+    await assertFails(db.collection("externalBusinessSearchCache").doc("cache-1").set({ queryHash: "abc" }));
+    await assertFails(db.collection("externalBusinessSearchCache").doc("cache-1").get());
   });
 });

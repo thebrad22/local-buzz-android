@@ -35,6 +35,7 @@ notifications/{uid}/items/{notificationId}
 fcmTokens/{uid}/tokens/{tokenId}
 appConfig/{documentId}
 externalSearchCache/{cacheId}          — server-only
+externalBusinessSearchCache/{cacheId}  — server-only (BUSINESS_DISCOVERY.md)
 aiUsage/{uid}/days/{yyyyMMdd}          — server-write, owner-read
 moderationQueue/{itemId}               — server-only write, moderator read
 analyticsDaily/{entityType}_{entityId}_{yyyyMMdd}   — server-only write, admin read
@@ -120,6 +121,36 @@ memory and reveal more of it locally.
 | `Business.name`/`city`/etc. copied onto `Event`/`Special` (`venueName`, `city`, `state`, etc.) | `Business` document | `Event`/`Special` documents at creation time | One-time copy at create, never re-synced | If the business's address changes later, already-created events/specials keep their original venue snapshot — this is intentional (an event's venue at the time it was created shouldn't retroactively change), not a bug |
 
 No other duplication exists in this chunk's model — every other relationship is a plain reference (`businessId`, `ownerUid`, `eventId`) resolved via a lookup, not a copy.
+
+### 5.1 Business discovery: `sourceType` and the `unclaimed` status (`BUSINESS_DISCOVERY.md`)
+
+`Business.sourceType` (`user_registered` / `external_discovered`) records
+how a `businesses/{businessId}` document came to exist. Every document
+created through the normal registration wizard is `user_registered`; the
+`discoverExternalBusinesses` Cloud Function (Admin SDK only, not yet
+exported/deployed — see `BUSINESS_DISCOVERY.md`) writes `external_discovered`
+documents for real local businesses it finds via a grounded web search but
+that haven't registered with the app.
+
+A discovered document starts life with `status: "unclaimed"` (a new
+`BusinessStatus` value, publicly readable alongside `active`) and
+`ownerUid: ""` — the empty string is the documented sentinel for "no owner
+yet" (`Business.kt`'s own doc comment explains why `ownerUid` stays a
+non-nullable `String` rather than becoming `String?`). `firestore.rules`
+gained one narrow `update` branch letting any signed-in user transition
+such a document to `ownerUid = themselves, status = "draft"` (the same
+state a document is in mid-registration) — this is the **claim** flow, and
+it deliberately never touches `sourceType`, since claiming transfers
+ownership, not provenance. `BusinessRepository.claimBusiness()` performs
+this as a plain client-side Firestore transaction.
+
+`BusinessRepository.queryActiveBusinessesNear` — the query Home/Explore's
+"Recommended near you" already calls — was widened from `status ==
+'active'` to `status in ['active', 'unclaimed']`, so a discovered business
+surfaces in the exact same feed as any self-registered one, badged
+"Unclaimed" in the UI. No ranking changes were needed: an unclaimed
+business is simply never `BusinessVerificationStatus.VERIFIED`, so it
+scores like any other unverified listing.
 
 ## 6. Server-controlled fields (never client-writable)
 

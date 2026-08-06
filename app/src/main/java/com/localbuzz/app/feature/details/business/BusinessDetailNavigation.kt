@@ -17,6 +17,11 @@ fun NavGraphBuilder.businessDetailScreen(navController: NavHostController) {
             onNavigateBack = navController::popBackStack,
             onOpenEvent = { eventId -> navController.navigate(EventDetailRoute(eventId)) { launchSingleTop = true } },
             onOpenSpecial = { specialId -> navController.navigate(SpecialDetailRoute(specialId)) { launchSingleTop = true } },
+            // TODO(BUSINESS_DISCOVERY.md §6): navigate to
+            // `RegisterBusinessScreen(prefillBusinessId = businessId)` once
+            // `BusinessManagementGraph` is wired into `MainScreen.kt`'s root
+            // `NavHost` -- same documented, pre-existing gap as
+            // `HomeScreen.kt`'s own `onClaimBusiness`.
         )
     }
 }

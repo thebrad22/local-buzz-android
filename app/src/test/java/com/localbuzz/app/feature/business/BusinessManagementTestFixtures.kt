@@ -52,7 +52,7 @@ fun testBusiness(
     coverImageUrl: String? = null,
     updatedAt: Instant? = Instant.EPOCH,
 ) = Business(
-    id = id, schemaVersion = 1, ownerUid = ownerUid, managerUids = managerUids, name = name,
+    id = id, schemaVersion = 1, ownerUid = ownerUid, managerUids = managerUids, sourceType = com.localbuzz.app.domain.model.BusinessSourceType.USER_REGISTERED, name = name,
     normalizedName = name.lowercase(), slug = name.lowercase().replace(" ", "-"), category = category,
     description = null, email = null, phone = null, websiteUrl = null, socialLinks = SocialLinks(),
     address = address, geo = null, geohash = null, city = null, state = null, country = null, timezone = null,
@@ -239,6 +239,9 @@ class FakeBusinessRepository : BusinessRepository {
     var businessResult: DomainResult<Business> = DomainResult.Success(testBusiness())
     var activeEventsResult: DomainResult<List<Event>> = DomainResult.Success(emptyList())
     var activeSpecialsResult: DomainResult<List<Special>> = DomainResult.Success(emptyList())
+    var claimBusinessResult: DomainResult<Unit> = DomainResult.Success(Unit)
+    var claimedBusinessId: String? = null
+    var claimedByUid: String? = null
 
     override suspend fun getBusiness(businessId: String) = businessResult
     override fun observeBusiness(businessId: String): Flow<DomainResult<CachedValue<Business>>> = error("not needed")
@@ -264,6 +267,12 @@ class FakeBusinessRepository : BusinessRepository {
         businessId: String, requesterUid: String, method: BusinessVerificationRequestMethod, businessEmail: String?,
         businessPhone: String?, evidenceStoragePath: String?, notes: String?,
     ): DomainResult<String> = DomainResult.Success("request-1")
+
+    override suspend fun claimBusiness(businessId: String, claimingUid: String): DomainResult<Unit> {
+        claimedBusinessId = businessId
+        claimedByUid = claimingUid
+        return claimBusinessResult
+    }
 }
 
 class FakeEventRepository : EventRepository {

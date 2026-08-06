@@ -13,6 +13,13 @@ data class RegisterBusinessUiState(
     val step: Int = 0,
     val businessId: String? = null,
 
+    /** Non-null while pre-filled from an unclaimed business
+     * (`RegisterBusinessViewModel.prefillBusinessId`) and not yet claimed —
+     * [businessId] stays `null` until the first successful save actually
+     * claims it (`BusinessRepository.claimBusiness`), so `saveIdentity`
+     * knows to claim rather than create. */
+    val pendingClaimBusinessId: String? = null,
+
     // Step 1 — identity
     val name: String = "",
     val category: BusinessCategory? = null,

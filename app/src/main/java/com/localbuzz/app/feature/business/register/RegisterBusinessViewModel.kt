@@ -1,6 +1,7 @@
 package com.localbuzz.app.feature.business.register
 
 import androidx.core.net.toUri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.localbuzz.app.data.repository.BusinessManagementRepository
@@ -24,8 +25,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** Nav argument key for [BusinessManagementRoutes.RegisterBusiness.prefillBusinessId] --
+ * read as a plain [SavedStateHandle] entry (rather than `toRoute<>()`) so this
+ * ViewModel — and its tests — don't need a real `NavBackStackEntry`-populated
+ * handle, matching the simpler-arg pattern already used elsewhere in this
+ * codebase (e.g. `EditTripViewModel`) for a single nullable String argument. */
+const val PREFILL_BUSINESS_ID_ARG = "prefillBusinessId"
+
 @HiltViewModel
 class RegisterBusinessViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val businessManagementRepository: BusinessManagementRepository,
     private val businessRepository: BusinessRepository,
     private val geocodingRepository: GeocodingRepository,
@@ -38,8 +47,14 @@ class RegisterBusinessViewModel @Inject constructor(
 
     private val uid: String? = authRepository.currentUser()?.uid
 
+    /** Non-null when reached via a "Claim this business" CTA
+     * (`BUSINESS_DISCOVERY.md`) rather than Account -> My Businesses ->
+     * Register — routes identity/first-save through [loadPrefillBusiness]/
+     * `claimBusiness` instead of [resumeDraftIfAny]/`createBusiness`. */
+    private val prefillBusinessId: String? = savedStateHandle.get<String>(PREFILL_BUSINESS_ID_ARG)
+
     init {
-        resumeDraftIfAny()
+        if (prefillBusinessId != null) loadPrefillBusiness(prefillBusinessId) else resumeDraftIfAny()
     }
 
     fun onAction(action: RegisterBusinessAction) {
@@ -124,6 +139,51 @@ class RegisterBusinessViewModel @Inject constructor(
         }
     }
 
+    /** Loads a `BusinessStatus.UNCLAIMED` business directly by id (no
+     * per-user draft-pointer lookup — an unclaimed business isn't this
+     * user's draft, it's a shared, publicly-readable discovery) and
+     * pre-populates every step's fields, reusing exactly the same
+     * population logic [resumeDraftIfAny] uses for its own draft-resume
+     * case. Leaves [RegisterBusinessUiState.businessId] `null` until the
+     * identity step's first save actually claims it. */
+    private fun loadPrefillBusiness(businessId: String) {
+        viewModelScope.launch {
+            when (val result = businessRepository.getBusiness(businessId)) {
+                is DomainResult.Success -> {
+                    val business = result.value
+                    _uiState.update {
+                        it.copy(
+                            isLoadingDraft = false,
+                            pendingClaimBusinessId = businessId,
+                            name = business.name,
+                            category = BusinessCategory.fromValue(business.category),
+                            description = business.description.orEmpty(),
+                            email = business.email.orEmpty(),
+                            phone = business.phone.orEmpty(),
+                            websiteUrl = business.websiteUrl.orEmpty(),
+                            socialLinks = business.socialLinks,
+                            addressLine1 = business.address?.line1.orEmpty(),
+                            addressLine2 = business.address?.line2.orEmpty(),
+                            city = business.address?.city.orEmpty(),
+                            state = business.address?.state.orEmpty(),
+                            postalCode = business.address?.postalCode.orEmpty(),
+                            country = business.address?.country.orEmpty(),
+                            geo = business.geo,
+                            geohash = business.geohash,
+                            timezone = business.timezone,
+                            weeklyHours = business.hours?.weekly ?: BusinessHoursValidation.emptyWeek(),
+                            logoRemoteUrl = business.logoUrl,
+                            coverRemoteUrl = business.coverImageUrl,
+                        )
+                    }
+                }
+                is DomainResult.Failure -> _uiState.update {
+                    it.copy(isLoadingDraft = false, transientMessage = "Couldn't load this business — try again.")
+                }
+            }
+        }
+    }
+
     private fun onNextStep() {
         val state = _uiState.value
         val errors = validateStep(state.step)
@@ -189,6 +249,21 @@ class RegisterBusinessViewModel @Inject constructor(
         val category = state.category?.value ?: return DomainResult.Failure(com.localbuzz.app.domain.error.DomainError.Validation("Choose a category."))
         val existingId = state.businessId
         if (existingId == null) {
+            val claimId = state.pendingClaimBusinessId
+            if (claimId != null) {
+                // "Claim this business" flow (`BUSINESS_DISCOVERY.md`): the
+                // doc already exists (unclaimed) -- transfer ownership
+                // instead of creating a duplicate, then apply this step's
+                // fields via the normal profile/location update path (same
+                // as any already-existing business below).
+                when (val claimed = businessRepository.claimBusiness(claimId, currentUid)) {
+                    is DomainResult.Success -> _uiState.update { it.copy(businessId = claimId, pendingClaimBusinessId = null) }
+                    is DomainResult.Failure -> return claimed
+                }
+                val profileResult = businessManagementRepository.updateBusinessProfile(claimId, name = state.name.trim(), description = state.description.trim().ifBlank { null })
+                if (profileResult is DomainResult.Failure) return profileResult
+                return businessManagementRepository.updateBusinessLocation(claimId, category = category)
+            }
             return when (
                 val created = businessManagementRepository.registerBusiness(
                     ownerUid = currentUid, name = state.name.trim(), category = category,

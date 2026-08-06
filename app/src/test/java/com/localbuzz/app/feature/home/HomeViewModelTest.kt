@@ -361,6 +361,7 @@ private class FakeBusinessRepository : BusinessRepository {
     override fun observeBusiness(businessId: String) = error("not needed")
     override suspend fun getActiveEventsForBusiness(businessId: String, limit: Int) = error("not needed")
     override suspend fun getActiveSpecialsForBusiness(businessId: String, limit: Int) = error("not needed")
+    override suspend fun claimBusiness(businessId: String, claimingUid: String) = error("not needed")
 }
 
 private class FakeAnalyticsLogger : AnalyticsLogger {
@@ -448,7 +449,8 @@ private fun testBusiness(
     id: String = "business-1",
     createdAt: Instant? = Instant.parse("2026-07-01T00:00:00Z"),
 ) = Business(
-    id = id, schemaVersion = 1, ownerUid = "owner", managerUids = emptyList(), name = "Sample Business (Demo)",
+    id = id, schemaVersion = 1, ownerUid = "owner", managerUids = emptyList(),
+    sourceType = com.localbuzz.app.domain.model.BusinessSourceType.USER_REGISTERED, name = "Sample Business (Demo)",
     normalizedName = "sample business demo", slug = "sample-business-demo", category = "food", description = null,
     email = null, phone = null, websiteUrl = null, socialLinks = SocialLinks(), address = null,
     geo = GeoLocation(39.7392, -104.9903), geohash = "9xj64fk", city = "Denver", state = "CO", country = "US",
