@@ -18,7 +18,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.localbuzz.app.feature.account.accountGraph
-import com.localbuzz.app.feature.business.businessScreens
+import com.localbuzz.app.feature.business.BusinessManagementRoutes
+import com.localbuzz.app.feature.business.businessGraph
 import com.localbuzz.app.feature.buzz.buzzScreen
 import com.localbuzz.app.feature.debug.debugInfoScreen
 import com.localbuzz.app.feature.details.business.businessDetailScreen
@@ -31,7 +32,6 @@ import com.localbuzz.app.feature.home.homeScreen
 import com.localbuzz.app.feature.notifications.NotificationSettingsScreen
 import com.localbuzz.app.feature.notifications.NotificationsSettingsRoute
 import com.localbuzz.app.feature.saved.savedItemsScreen
-import com.localbuzz.app.core.navigation.BusinessRoutes
 import com.localbuzz.app.core.navigation.SavedItemsRoute
 import com.localbuzz.app.core.navigation.SubscriptionRoute
 import com.localbuzz.app.feature.subscription.subscriptionScreen
@@ -75,7 +75,7 @@ fun MainScreen(onSignedOut: () -> Unit) {
                 navController = navController,
                 onOpenSaved = { navController.navigate(SavedItemsRoute) },
                 onOpenTrips = { navController.navigateToTopLevel(TopLevelDestination.TRIPS) },
-                onOpenBusinesses = { navController.navigate(BusinessRoutes.MyBusinesses) },
+                onOpenBusinesses = { navController.navigate(BusinessManagementRoutes.BusinessList) },
                 onOpenSubscription = { navController.navigate(SubscriptionRoute) },
                 onOpenNotificationSettings = { navController.navigate(NotificationsSettingsRoute) },
                 onSignedOut = onSignedOut,
@@ -83,7 +83,12 @@ fun MainScreen(onSignedOut: () -> Unit) {
             composable<NotificationsSettingsRoute> {
                 NotificationSettingsScreen(onNavigateBack = navController::popBackStack)
             }
-            businessScreens(navController)
+            businessGraph(
+                navController = navController,
+                onOpenPublishedEvent = { eventId -> navController.navigate(EventDetailRoute(eventId)) { launchSingleTop = true } },
+                onOpenPublishedSpecial = { specialId -> navController.navigate(SpecialDetailRoute(specialId)) { launchSingleTop = true } },
+                onOpenPublicBusiness = { businessId -> navController.navigate(BusinessDetailRoute(businessId)) { launchSingleTop = true } },
+            )
             subscriptionScreen(navController)
             savedItemsScreen(navController)
             debugInfoScreen(navController)
