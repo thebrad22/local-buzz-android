@@ -14,7 +14,29 @@ enum class BusinessVerificationMethod(val value: String) {
 }
 
 enum class BusinessStatus(val value: String) {
-    DRAFT("draft"), ACTIVE("active"), INACTIVE("inactive"), SUSPENDED("suspended"), DELETED("deleted"), UNKNOWN("unknown");
+    DRAFT("draft"), ACTIVE("active"), INACTIVE("inactive"), SUSPENDED("suspended"), DELETED("deleted"),
+    /** Written only by the `discoverExternalBusinesses` pipeline (Admin SDK) — a real business found via
+     * web search that hasn't registered with the app yet. Publicly readable (same as `ACTIVE`) so it can
+     * surface in Home/Explore with an "Unclaimed" badge; transitions to `DRAFT` the moment its rightful
+     * owner claims it (`BusinessRepository.claimBusiness`, `firestore.rules`'s claim-transition branch) —
+     * never client-creatable directly (`BUSINESS_DISCOVERY.md`). */
+    UNCLAIMED("unclaimed"),
+    UNKNOWN("unknown");
+    companion object { fun fromValue(value: String?) = entries.firstOrNull { it.value == value } ?: UNKNOWN }
+}
+
+/**
+ * Provenance of a `businesses/{businessId}` document. [EXTERNAL_DISCOVERED]
+ * is written only by the `discoverExternalBusinesses` pipeline and always
+ * starts life as [BusinessStatus.UNCLAIMED] with [Business.ownerUid] set to
+ * the empty-string sentinel (`""`) — see [Business.ownerUid]'s own doc
+ * comment. Claiming a business (`BusinessRepository.claimBusiness`)
+ * transfers ownership but deliberately leaves `sourceType` as
+ * [EXTERNAL_DISCOVERED] — it preserves *how the listing was created*, not
+ * who currently owns it.
+ */
+enum class BusinessSourceType(val value: String) {
+    USER_REGISTERED("user_registered"), EXTERNAL_DISCOVERED("external_discovered"), UNKNOWN("unknown");
     companion object { fun fromValue(value: String?) = entries.firstOrNull { it.value == value } ?: UNKNOWN }
 }
 
@@ -54,8 +76,16 @@ data class BusinessHours(
 data class Business(
     val id: String,
     val schemaVersion: Int,
+    /** `""` is the sentinel for "no owner yet" — used only by
+     * [BusinessSourceType.EXTERNAL_DISCOVERED] businesses in
+     * [BusinessStatus.UNCLAIMED] state. Kept non-nullable (rather than
+     * `String?`) so every existing `ownerUid ==`/`in`-comparison across the
+     * codebase keeps working unchanged; only the claim flow
+     * (`BusinessRepository.claimBusiness`) ever writes a real uid over this
+     * sentinel. */
     val ownerUid: String,
     val managerUids: List<String>,
+    val sourceType: BusinessSourceType,
     val name: String,
     val normalizedName: String,
     val slug: String,

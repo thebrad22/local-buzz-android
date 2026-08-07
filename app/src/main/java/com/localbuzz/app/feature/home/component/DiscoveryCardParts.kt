@@ -68,6 +68,30 @@ fun VerifiedBadge(modifier: Modifier = Modifier, label: String = "Verified") {
     }
 }
 
+/** Mirrors [VerifiedBadge]'s exact shape (`Row { Icon + Text }`) — a
+ * distinct icon/color pairing so "Unclaimed" is never confusable with
+ * "Verified" even for a colorblind user (icon + text label, never color
+ * alone). Shown on [com.localbuzz.app.domain.model.BusinessStatus.UNCLAIMED]
+ * businesses discovered by `discoverExternalBusinesses`
+ * (`BUSINESS_DISCOVERY.md`) — real local businesses found on the web that
+ * haven't registered with LocalBuzz yet. */
+@Composable
+fun UnclaimedBadge(modifier: Modifier = Modifier, label: String = "Unclaimed") {
+    androidx.compose.foundation.layout.Row(
+        modifier = modifier,
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(LocalBuzzDimens.space4),
+    ) {
+        Icon(
+            imageVector = LocalBuzzIcons.Unclaimed,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(LocalBuzzDimens.iconSizeSmall),
+        )
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 /** Small rounded month/day date badge (event cards). */
 @Composable
 fun DateBadge(month: String, day: String, modifier: Modifier = Modifier) {

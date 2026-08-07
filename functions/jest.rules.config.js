@@ -34,7 +34,18 @@ module.exports = {
   // `package.json`'s `test:rules` script). Not in this chunk's own
   // file-ownership list either — same narrow, additive precedent as the two
   // entries above (see `feature/account/FEATURE_STATUS.md`).
-  roots: ["<rootDir>/test/rules", "<rootDir>/test/eventDiscovery", "<rootDir>/test/notifications", "<rootDir>/test/account"],
+  // `test/businessDiscovery` added by the Business Discovery chunk, same
+  // reasoning as `test/eventDiscovery`: `discoverExternalBusinessesHandler`
+  // touches Firestore directly (quota, cache, and — new for this chunk —
+  // the actual `businesses` upsert), so its Firestore-dependent tests need
+  // the live-emulator environment too (`BUSINESS_DISCOVERY.md`).
+  roots: [
+    "<rootDir>/test/rules",
+    "<rootDir>/test/eventDiscovery",
+    "<rootDir>/test/notifications",
+    "<rootDir>/test/account",
+    "<rootDir>/test/businessDiscovery",
+  ],
   testMatch: ["**/*.test.ts"],
   testTimeout: 30000,
   // Each test file's beforeAll creates its own rules-test environment

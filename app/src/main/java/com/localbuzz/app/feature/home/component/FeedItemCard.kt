@@ -21,6 +21,12 @@ data class FeedItemCallbacks(
     val onReport: (FeedItem) -> Unit,
     val onCallBusiness: (FeedItem.BusinessItem) -> Unit,
     val onOpenWebsite: (FeedItem.BusinessItem) -> Unit,
+    /** Only ever invoked for an [com.localbuzz.app.domain.model.BusinessStatus.UNCLAIMED]
+     * business (`BusinessCard` only renders the CTA that triggers this in
+     * that case) — walks the user into `RegisterBusinessScreen(prefillBusinessId
+     * = item.business.id)` (`BUSINESS_DISCOVERY.md`). Defaults to a no-op so
+     * every existing call site keeps compiling unchanged. */
+    val onClaimBusiness: (FeedItem.BusinessItem) -> Unit = {},
 )
 
 /** Dispatches a [FeedItem] to the matching reusable card — the one place
@@ -93,6 +99,11 @@ fun FeedItemCard(
                     onCall = item.business.phone?.takeIf { it.isNotBlank() }?.let { { callbacks.onCallBusiness(item) } },
                     onWebsite = item.business.websiteUrl?.takeIf { it.isNotBlank() }?.let { { callbacks.onOpenWebsite(item) } },
                     onReport = { callbacks.onReport(item) },
+                    onClaim = if (item.business.status == com.localbuzz.app.domain.model.BusinessStatus.UNCLAIMED) {
+                        { callbacks.onClaimBusiness(item) }
+                    } else {
+                        null
+                    },
                 ),
                 modifier = modifier,
             )

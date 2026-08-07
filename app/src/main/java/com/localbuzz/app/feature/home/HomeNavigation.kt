@@ -13,6 +13,7 @@ import com.localbuzz.app.core.navigation.MainRoutes
 import com.localbuzz.app.core.navigation.SpecialDetailRoute
 import com.localbuzz.app.core.navigation.TopLevelDestination
 import com.localbuzz.app.core.navigation.navigateToTopLevel
+import com.localbuzz.app.feature.business.BusinessManagementRoutes
 import com.localbuzz.app.feature.details.PlaceholderScreen
 
 /**
@@ -35,6 +36,9 @@ fun NavGraphBuilder.homeScreen(navController: NavHostController) {
             onOpenNotifications = { navController.navigate(HomeRoutes.Notifications) },
             onExplore = { navController.navigateToTopLevel(TopLevelDestination.EXPLORE) },
             onSeeAll = { section -> navController.navigate(HomeRoutes.SeeAll(section.name)) },
+            onClaimBusiness = { businessId ->
+                navController.navigate(BusinessManagementRoutes.RegisterBusiness(prefillBusinessId = businessId))
+            },
         )
     }
 

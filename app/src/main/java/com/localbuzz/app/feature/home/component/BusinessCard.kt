@@ -31,6 +31,7 @@ import com.localbuzz.app.core.designsystem.theme.LocalBuzzDimens
 import com.localbuzz.app.core.designsystem.theme.LocalBuzzShapes
 import com.localbuzz.app.core.designsystem.theme.LocalBuzzTheme
 import com.localbuzz.app.domain.model.Business
+import com.localbuzz.app.domain.model.BusinessStatus
 import com.localbuzz.app.domain.model.BusinessVerificationStatus
 import com.localbuzz.app.feature.home.format.BusinessOpenState
 import com.localbuzz.app.feature.home.format.DistanceFormatter
@@ -46,6 +47,12 @@ data class BusinessCardActions(
     val onCall: (() -> Unit)?,
     val onWebsite: (() -> Unit)?,
     val onReport: () -> Unit,
+    /** Non-null only for an [BusinessStatus.UNCLAIMED] business — walks the
+     * user into `RegisterBusinessScreen(prefillBusinessId = business.id)`
+     * (`BUSINESS_DISCOVERY.md`), following the same nullable-callback
+     * convention as [onCall]/[onWebsite]. Defaults to `null` so every
+     * existing call site keeps compiling unchanged. */
+    val onClaim: (() -> Unit)? = null,
 )
 
 /** Reusable Business card (`APP_SPEC.md` §"Reusable Business card"). */
@@ -62,6 +69,7 @@ fun BusinessCard(
     modifier: Modifier = Modifier,
 ) {
     val isVerified = business.verificationStatus == BusinessVerificationStatus.VERIFIED
+    val isUnclaimed = business.status == BusinessStatus.UNCLAIMED
     val distanceLabel = DistanceFormatter.format(distanceMiles)
     val openLabel = when (openState) {
         BusinessOpenState.OPEN -> "Open now"
@@ -75,6 +83,7 @@ fun BusinessCard(
         append(", ").append(distanceLabel)
         append(", ").append(openLabel)
         if (isVerified) append(", Verified")
+        if (isUnclaimed) append(", Unclaimed")
         if (isNew) append(", New on LocalBuzz")
         activeEventsCount?.takeIf { it > 0 }?.let { append(", $it active events") }
         activeSpecialsCount?.takeIf { it > 0 }?.let { append(", $it active specials") }
@@ -135,11 +144,27 @@ fun BusinessCard(
                     modifier = Modifier.padding(top = LocalBuzzDimens.space4),
                 ) {
                     if (isVerified) VerifiedBadge()
+                    if (isUnclaimed) UnclaimedBadge()
                     if (isNew) {
                         Text(
                             text = "New on LocalBuzz",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                }
+                // Rendered alongside the normal action set (save/overflow
+                // menu above still work for an unclaimed listing -- share,
+                // directions, and report are all still meaningful for a
+                // real business someone just hasn't registered yet), not in
+                // place of it -- an unclaimed business is otherwise a
+                // completely normal discovery-card entry.
+                if (isUnclaimed) {
+                    actions.onClaim?.let { onClaim ->
+                        com.localbuzz.app.core.designsystem.component.SecondaryButton(
+                            text = "Claim this business",
+                            onClick = onClaim,
+                            modifier = Modifier.padding(top = LocalBuzzDimens.space8),
                         )
                     }
                 }
@@ -194,6 +219,7 @@ private fun BusinessCardPreview() {
         BusinessCard(
             business = Business(
                 id = "sample-business", schemaVersion = 1, ownerUid = "owner", managerUids = emptyList(),
+                sourceType = com.localbuzz.app.domain.model.BusinessSourceType.USER_REGISTERED,
                 name = "Sample Coffee House (Demo)", normalizedName = "sample coffee house demo", slug = "sample-coffee-house-demo",
                 category = "Food & Drink", description = null, email = null, phone = "+15551234567",
                 websiteUrl = "https://example.com", socialLinks = com.localbuzz.app.domain.model.SocialLinks(),

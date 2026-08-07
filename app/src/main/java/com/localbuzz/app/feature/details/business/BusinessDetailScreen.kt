@@ -36,8 +36,10 @@ import com.localbuzz.app.core.designsystem.component.ErrorState
 import com.localbuzz.app.core.designsystem.component.LoadingScreen
 import com.localbuzz.app.core.designsystem.component.LocalBuzzTopBar
 import com.localbuzz.app.core.designsystem.component.OfflineBanner
+import com.localbuzz.app.core.designsystem.component.SecondaryButton
 import com.localbuzz.app.core.designsystem.icon.LocalBuzzIcons
 import com.localbuzz.app.core.designsystem.theme.LocalBuzzDimens
+import com.localbuzz.app.domain.model.BusinessStatus
 import com.localbuzz.app.domain.model.BusinessVerificationStatus
 import com.localbuzz.app.feature.details.component.DetailUnavailableState
 import com.localbuzz.app.feature.details.component.EngagementActionBar
@@ -49,6 +51,7 @@ import com.localbuzz.app.feature.details.format.DetailShareTextBuilder
 import com.localbuzz.app.feature.details.format.toWeeklyRows
 import com.localbuzz.app.feature.details.isPermanentlyUnavailable
 import com.localbuzz.app.feature.details.toDetailErrorMessage
+import com.localbuzz.app.feature.home.component.UnclaimedBadge
 import com.localbuzz.app.feature.home.format.BusinessOpenState
 import com.localbuzz.app.feature.home.format.DistanceFormatter
 import java.time.ZoneId
@@ -59,6 +62,13 @@ fun BusinessDetailScreen(
     onNavigateBack: () -> Unit,
     onOpenEvent: (String) -> Unit,
     onOpenSpecial: (String) -> Unit,
+    /** Non-null only when [com.localbuzz.app.domain.model.Business.status] is
+     * [BusinessStatus.UNCLAIMED] — walks the user into
+     * `RegisterBusinessScreen(prefillBusinessId = business.id)`
+     * (`BUSINESS_DISCOVERY.md`). Defaults to a no-op, same documented gap as
+     * `HomeScreen.kt`'s own `onClaimBusiness` (`BusinessManagementGraph`
+     * isn't wired into `MainScreen.kt`'s root `NavHost` yet). */
+    onClaimBusiness: (businessId: String) -> Unit = {},
     viewModel: BusinessDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -141,6 +151,19 @@ fun BusinessDetailScreen(
                                     label = verificationLabel(business.verificationStatus),
                                     isVerified = business.verificationStatus == BusinessVerificationStatus.VERIFIED,
                                     onClick = { viewModel.onAction(BusinessDetailAction.ShowVerificationExplanation) },
+                                )
+                                if (business.status == BusinessStatus.UNCLAIMED) UnclaimedBadge()
+                            }
+                            if (business.status == BusinessStatus.UNCLAIMED) {
+                                Text(
+                                    text = "This business hasn't been claimed by its owner yet. Are you the owner?",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                SecondaryButton(
+                                    text = "Claim this business",
+                                    onClick = { onClaimBusiness(business.id) },
+                                    fullWidth = false,
                                 )
                             }
                             Text(

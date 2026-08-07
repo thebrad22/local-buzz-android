@@ -40,6 +40,7 @@ data class BusinessDto @JvmOverloads constructor(
     var schemaVersion: Int = CURRENT_SCHEMA_VERSION,
     var ownerUid: String = "",
     var managerUids: List<String> = emptyList(),
+    var sourceType: String = "user_registered",
     var name: String = "",
     var normalizedName: String = "",
     var slug: String = "",

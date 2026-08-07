@@ -31,8 +31,25 @@ export interface AiUsageDayDoc {
   searchCount: number;
   optimizationCount: number;
   businessCopyCount: number;
+  /** `discoverExternalBusinesses` daily quota (`BUSINESS_DISCOVERY.md`) — a
+   * separate counter from `searchCount` (event discovery's own quota) on
+   * this same per-day doc, not a new collection. */
+  businessSearchCount: number;
   tokenEstimate: number;
   updatedAt: Timestamp;
+}
+
+/** `externalBusinessSearchCache/{queryHash}` — server-only read/write, mirrors `ExternalSearchCacheDoc`. */
+export interface ExternalBusinessSearchCacheDoc {
+  queryHash: string;
+  center: { latitude: number; longitude: number };
+  radiusMiles: number;
+  category: string | null;
+  results: unknown[];
+  provider: string;
+  model: string | null;
+  createdAt: Timestamp;
+  expiresAt: Timestamp;
 }
 
 /** `moderationQueue/{itemId}` — moderator/admin read, server-only write. */

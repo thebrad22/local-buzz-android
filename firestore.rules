@@ -157,7 +157,12 @@ service cloud.firestore {
     // ==================== businesses/{businessId} ====================
 
     match /businesses/{businessId} {
-      allow read: if resource.data.status == 'active' ||
+      // `unclaimed` (Admin-SDK-only, `discoverExternalBusinesses`
+      // pipeline — `BUSINESS_DISCOVERY.md`) is publicly readable alongside
+      // `active`: an undiscovered-by-its-owner listing still needs to
+      // surface in Home/Explore, badged "Unclaimed", without being owned by
+      // anyone yet.
+      allow read: if resource.data.status == 'active' || resource.data.status == 'unclaimed' ||
         (isSignedIn() && (resource.data.ownerUid == request.auth.uid || request.auth.uid in resource.data.managerUids)) ||
         isAdmin();
 
@@ -171,13 +176,30 @@ service cloud.firestore {
       // verificationStatus / verificationMethod / managerUids / suspended
       // status are never in this allowlist for owner/manager — server- or
       // admin-only (SECURITY.md). Admins may change anything.
+      //
+      // The claim transition is a second, narrower branch: any signed-in
+      // user may take ownership of an `unclaimed` (sentinel `ownerUid ==
+      // ''`) business by setting exactly `ownerUid` (to themselves),
+      // `status` (to `draft`), and `updatedAt` — nothing else, and only
+      // starting from that exact unclaimed/unowned state (so a second
+      // claim attempt on an already-claimed doc fails the `resource.data`
+      // precondition, not just the allowlist). This is what lets
+      // `BusinessRepository.claimBusiness` run as a plain client
+      // transaction rather than needing its own Cloud Function
+      // (`BUSINESS_DISCOVERY.md`).
       allow update: if isAdmin() ||
         ((resource.data.ownerUid == request.auth.uid || request.auth.uid in resource.data.managerUids) &&
           affectedKeysOnly([
             'name', 'normalizedName', 'slug', 'category', 'description', 'email', 'phone',
             'websiteUrl', 'socialLinks', 'address', 'geo', 'geohash', 'city', 'state', 'country',
             'timezone', 'hours', 'logoUrl', 'coverImageUrl', 'profileCompleteness', 'updatedAt',
-          ]));
+          ])) ||
+        (isSignedIn() &&
+          resource.data.status == 'unclaimed' &&
+          resource.data.ownerUid == '' &&
+          affectedKeysOnly(['ownerUid', 'status', 'updatedAt']) &&
+          request.resource.data.ownerUid == request.auth.uid &&
+          request.resource.data.status == 'draft');
 
       allow delete: if false;
     }
@@ -395,6 +417,10 @@ service cloud.firestore {
     // only ever grant reads, and only where the product spec calls for it.
 
     match /externalSearchCache/{cacheId} {
+      allow read, write: if false;
+    }
+
+    match /externalBusinessSearchCache/{cacheId} {
       allow read, write: if false;
     }
 

@@ -38,7 +38,11 @@ class RegisterBusinessViewModelTest {
         businessRepo: FakeBusinessRepository = FakeBusinessRepository(),
         pointerStore: FakeBusinessRegistrationPointerStore = FakeBusinessRegistrationPointerStore(),
         geocodingRepo: FakeGeocodingRepository = FakeGeocodingRepository(),
-    ) = RegisterBusinessViewModel(managementRepo, businessRepo, geocodingRepo, FakeAuthRepository(), pointerStore)
+        prefillBusinessId: String? = null,
+    ) = RegisterBusinessViewModel(
+        androidx.lifecycle.SavedStateHandle(if (prefillBusinessId != null) mapOf(PREFILL_BUSINESS_ID_ARG to prefillBusinessId) else emptyMap()),
+        managementRepo, businessRepo, geocodingRepo, FakeAuthRepository(), pointerStore,
+    )
 
     @Test
     fun `identity step requires name, category, and description`() = runTest(dispatcher.scheduler) {

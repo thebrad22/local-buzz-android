@@ -73,6 +73,8 @@ object LocalBuzzIcons {
     val Report = Icons.Filled.Flag
     val OverflowMenu = Icons.Filled.MoreVert
     val Distance = Icons.Filled.LocationOn
+    /** [UnclaimedBadge]'s icon — outline question-mark, distinct from [Verified]'s solid checkmark so the two badges are never visually confusable, even reusing the same [Unavailable] glyph other "info not yet available" UI already uses. */
+    val Unclaimed = Icons.Filled.HelpOutline
 
     // Detail-screen icons (Chunk 6).
     val Calendar = Icons.Filled.CalendarToday

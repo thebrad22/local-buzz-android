@@ -146,7 +146,7 @@ object ExploreTestFixtures {
         id = id,
         schemaVersion = 1,
         ownerUid = "owner1",
-        managerUids = emptyList(),
+        managerUids = emptyList(), sourceType = com.localbuzz.app.domain.model.BusinessSourceType.USER_REGISTERED,
         name = name,
         normalizedName = normalizedName,
         slug = "corner-cafe",

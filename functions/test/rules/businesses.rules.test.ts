@@ -116,6 +116,51 @@ describe("businesses/{businessId}", () => {
     const db = testEnv.unauthenticatedContext().firestore();
     await assertSucceeds(db.collection("businesses").doc("biz-1").get());
   });
+
+  it("an unauthenticated (public) user can read an unclaimed business", async () => {
+    await seedBusiness("biz-1", { ...validBusinessCreate(""), status: "unclaimed", sourceType: "external_discovered" });
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertSucceeds(db.collection("businesses").doc("biz-1").get());
+  });
+
+  it("a client cannot directly create a business with status unclaimed", async () => {
+    const db = testEnv.authenticatedContext("owner-1").firestore();
+    await assertFails(
+      db.collection("businesses").doc("biz-1").set({ ...validBusinessCreate(""), status: "unclaimed", sourceType: "external_discovered" }),
+    );
+  });
+
+  it("a signed-in user can claim an unclaimed business", async () => {
+    await seedBusiness("biz-1", { ...validBusinessCreate(""), status: "unclaimed", sourceType: "external_discovered" });
+    const db = testEnv.authenticatedContext("claimer-1").firestore();
+    await assertSucceeds(
+      db.collection("businesses").doc("biz-1").update({ ownerUid: "claimer-1", status: "draft", updatedAt: new Date() }),
+    );
+  });
+
+  it("claiming cannot also change unrelated fields in the same update", async () => {
+    await seedBusiness("biz-1", { ...validBusinessCreate(""), status: "unclaimed", sourceType: "external_discovered" });
+    const db = testEnv.authenticatedContext("claimer-1").firestore();
+    await assertFails(
+      db.collection("businesses").doc("biz-1").update({ ownerUid: "claimer-1", status: "draft", name: "Hijacked", updatedAt: new Date() }),
+    );
+  });
+
+  it("a signed-in user cannot claim an already-claimed business", async () => {
+    await seedBusiness("biz-1", { ...validBusinessCreate("owner-1"), status: "draft", sourceType: "external_discovered" });
+    const db = testEnv.authenticatedContext("claimer-1").firestore();
+    await assertFails(
+      db.collection("businesses").doc("biz-1").update({ ownerUid: "claimer-1", status: "draft", updatedAt: new Date() }),
+    );
+  });
+
+  it("claiming cannot set ownerUid to someone other than the caller", async () => {
+    await seedBusiness("biz-1", { ...validBusinessCreate(""), status: "unclaimed", sourceType: "external_discovered" });
+    const db = testEnv.authenticatedContext("claimer-1").firestore();
+    await assertFails(
+      db.collection("businesses").doc("biz-1").update({ ownerUid: "someone-else", status: "draft", updatedAt: new Date() }),
+    );
+  });
 });
 
 describe("businessVerificationRequests/{requestId}", () => {
