@@ -89,6 +89,8 @@ final class AppDependencies: ObservableObject {
     /// Added in 3c-remainder — Buzz channel/message/reaction data and blocks.
     let buzzRepository: BuzzRepository
     let blockRepository: BlockRepository
+    /// Added in Chunk 11 — moderator-claim check backing Buzz's moderator actions.
+    let buzzModeratorStatus: BuzzModeratorStatusDataSource
 
     init(
         firebaseAvailability: FirebaseAvailability = DefaultFirebaseAvailability(),
@@ -123,7 +125,8 @@ final class AppDependencies: ObservableObject {
         fcmTokenRepository: FcmTokenRepository? = nil,
         notificationPreferencesRepository: NotificationPreferencesRepository? = nil,
         buzzRepository: BuzzRepository? = nil,
-        blockRepository: BlockRepository? = nil
+        blockRepository: BlockRepository? = nil,
+        buzzModeratorStatus: BuzzModeratorStatusDataSource? = nil
     ) {
         self.firebaseAvailability = firebaseAvailability
         self.authRepository = authRepository ?? FirebaseAuthRepositoryImpl(firebaseAvailability: firebaseAvailability)
@@ -204,6 +207,7 @@ final class AppDependencies: ObservableObject {
         )
         self.buzzRepository = buzzRepository ?? BuzzRepositoryImpl(firebaseAvailability: firebaseAvailability)
         self.blockRepository = blockRepository ?? BlockRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.buzzModeratorStatus = buzzModeratorStatus ?? FirebaseBuzzModeratorStatusDataSource(firebaseAvailability: firebaseAvailability)
         let resolvedAuthRepository = self.authRepository
         self.notificationRouter = NotificationRouter(
             deepLinkCoordinator: self.deepLinkCoordinator,

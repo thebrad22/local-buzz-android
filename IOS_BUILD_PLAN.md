@@ -1151,3 +1151,24 @@ What shipped, under `ios/LocalBuzz/`:
 1. Mac-verify all nineteen outstanding chunks together.
 2. Remaining: 11 Buzz (UI; wire `.buzzThread` in `NotificationRouter.route`, subscription gates), 15 Analytics wiring, 16 Polish, business discovery. Account row still "Coming soon": Community Guidelines (11).
 
+### Chunk 11 — Buzz: channel, thread, report, guidelines, Pro gate (2026-12-17)
+
+**Built (written blind — build verification NOT run):**
+- `Feature/Buzz/`: `BuzzViewModel` (entitlement-gated; resolves nearest channel from the private profile's `homeGeo`; live block-filtered message stream; slow-mode ticker; compose/edit/reply/send with optional image; moderation check; delete/block/report/reactions; older-page loading; moderator actions), `BuzzScreen` (gate / loading / no-channel / error / content, header with connection dot + slow-mode icon + guidelines button, dismissible guidelines banner, offline banner, message list), `BuzzMessageBubble` (menu + long-press context menu, per-message live reactions, deleted/hidden/removed states), `BuzzComposer` (PhotosPicker attach, counter at >900, slow-mode countdown), thread (`BuzzThreadViewModel`/`Screen`), report (`BuzzReportViewModel`/`Screen`, Buzz's 7 reasons, 1-min cooldown, reuses `ReportContentSheet`), `BuzzGuidelinesScreen`, `BuzzFlowView` (Buzz tab stack).
+- `BuzzModeratorStatusDataSource` (ID-token `moderator` claim).
+- Wiring: Buzz tab → `BuzzFlowView`; Account → Privacy → Community Guidelines → `AccountRoute.guidelines` (no more "Coming soon" rows except Debug info, intentionally skipped); `NotificationRouter` now publishes `pendingBuzzThread` and `MainTabView` switches to the Buzz tab → thread opens.
+- **Entitlement gate: resolved against Chunk 12's real `RevenueCatEntitlementRepository`** (`SubscriptionGates.gateState`): loading → spinner, locked → "Join the conversation with LocalBuzz Pro" gate with "View Pro Plans" (pushes `SubscriptionScreen` on the Buzz stack) and "Restore access" (`refresh()`, same as Android — not a store restore), unlocked → channel. No stub remains.
+- Tests: `Chunk11BuzzTests.swift`.
+
+**Known issues / deviations:**
+1. No build/test run. Riskiest: `BuzzViewModel` state mutations through `updateContent` inside nested Tasks, `ScrollViewReader` + `onAppear`-based older-page paging (Android uses first-visible-index ≤ 2), `PhotosPicker` + single-arg `onChange`.
+2. Snackbars → a small bottom toast (`.buzzToast`); Android dropdown menus → SwiftUI `Menu` + long-press `contextMenu`.
+3. As on Android, tapping a reaction always *sets* it (never removes); `removeReaction` exists but no UI calls it. Reaction writes fail with permissionDenied until the rules change — silently ignored.
+4. M3 baseline tertiary colour is hard-coded in `BuzzColors` (the iOS design system has no tertiary token).
+5. `newMessageIndicatorVisible`/`JumpToLatest` exist in state as on Android but neither platform renders an indicator; the list auto-scrolls to the newest message.
+6. Moderation + reactions + push depend on undeployed backend/rules (Spark plan).
+
+**NEXT_CHUNK_HANDOFF:**
+1. Mac-verify all twenty outstanding chunks together.
+2. Remaining: 15 Analytics wiring, 16 Polish, business discovery (Gemini).
+

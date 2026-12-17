@@ -2,8 +2,7 @@ import SwiftUI
 
 /// Tab-bar shell mirroring Android's `MainScreen.kt`: 5 tabs, same order
 /// (Home, Explore, Buzz, Trips, Account per `TopLevelDestination.kt`).
-/// Each tab is a placeholder view for now — Chunks 5-14 replace these with
-/// the real ported screens. Uses a `NavigationStack` per tab; Android shares
+/// Uses a `NavigationStack` per tab; Android shares
 /// a single `NavHostController` across a flatter nav graph instead, so later
 /// chunks porting cross-tab destinations (business management, subscription,
 /// saved items) must decide per `IOS_BUILD_PLAN.md`'s parity rule whether a
@@ -41,6 +40,9 @@ struct MainTabView: View {
         .onReceive(dependencies.notificationRouter.$pendingTripId.compactMap { $0 }) { _ in
             selection = .trips
         }
+        .onReceive(dependencies.notificationRouter.$pendingBuzzThread.compactMap { $0 }) { _ in
+            selection = .buzz
+        }
         .task {
             dependencies.notificationRouter.consumePending()
             await dependencies.pushTokenService.registerCurrentToken()
@@ -73,19 +75,9 @@ struct MainTabView: View {
                 onSignedOut: onSignedOut
             )
         case .buzz:
-            NavigationStack {
-                PlaceholderTabView(destination: destination)
-            }
+            // Chunk 11 — real Buzz feature. Owns its own `NavigationStack` (`BuzzFlowView`).
+            BuzzFlowView(dependencies: dependencies)
         }
-    }
-}
-
-private struct PlaceholderTabView: View {
-    let destination: TopLevelDestination
-
-    var body: some View {
-        Text(destination.title)
-            .navigationTitle(destination.title)
     }
 }
 

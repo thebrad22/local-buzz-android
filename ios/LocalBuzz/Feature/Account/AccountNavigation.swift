@@ -17,6 +17,7 @@ enum AccountRoute: Hashable {
     case paywall
     case notificationSettings
     case blockedUsers
+    case guidelines
 }
 
 /// The Account tab. Owns its own `NavigationStack`; also hosts the
@@ -92,11 +93,13 @@ struct AccountFlowView: View {
                 InterestsScreen(viewModel: vm, onNavigateBack: { path.removeLast() })
             }
         case .privacy:
-            PrivacyScreen(onOpenGuidelines: { comingSoon("Community Guidelines") })
+            PrivacyScreen(onOpenGuidelines: { path.append(AccountRoute.guidelines) })
         case .help:
             HelpScreen(onOpenFeedback: { path.append(AccountRoute.feedback) })
         case .about:
             AboutScreen(onOpenPrivacy: { path.append(AccountRoute.privacy) })
+        case .guidelines:
+            BuzzGuidelinesScreen()
         case .blockedUsers:
             StateObjectHost(BlockedUsersViewModel(dependencies: dependencies)) { vm in
                 BlockedUsersScreen(viewModel: vm)

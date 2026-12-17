@@ -127,13 +127,18 @@ final class PendingNotificationDeepLinkStore {
     }
 }
 
+struct BuzzThreadTarget: Hashable {
+    let channelId: String
+    let messageId: String
+}
+
 /// Carries a notification tap to the tab stacks. Event/Special/Business go
 /// through the shared `DeepLinkCoordinator` (same routes as Universal Links);
-/// trip taps are published for the Trips tab. Buzz threads have no iOS target
-/// until the Buzz chunk lands, and account-area / unresolvable taps don't
-/// navigate (same as Android).
+/// trip and Buzz-thread taps are published for their tabs, and account-area /
+/// unresolvable taps don't navigate (same as Android).
 final class NotificationRouter: ObservableObject {
     @Published private(set) var pendingTripId: String?
+    @Published private(set) var pendingBuzzThread: BuzzThreadTarget?
 
     private let deepLinkCoordinator: DeepLinkCoordinator
     private let pendingStore: PendingNotificationDeepLinkStore
@@ -163,9 +168,11 @@ final class NotificationRouter: ObservableObject {
         case .special(let id): deepLinkCoordinator.open(.special(id: id))
         case .business(let id): deepLinkCoordinator.open(.business(id: id))
         case .trip(let id): pendingTripId = id
-        case .buzzThread, .accountArea, .unresolvable: break
+        case .buzzThread(let channelId, let messageId): pendingBuzzThread = BuzzThreadTarget(channelId: channelId, messageId: messageId)
+        case .accountArea, .unresolvable: break
         }
     }
 
     func consumeTrip() { pendingTripId = nil }
+    func consumeBuzzThread() { pendingBuzzThread = nil }
 }
