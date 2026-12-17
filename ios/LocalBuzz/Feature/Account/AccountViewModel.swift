@@ -21,18 +21,19 @@ final class AccountViewModel: ObservableObject {
 
     private let authRepository: AuthRepository
     private let accountRepository: AccountRepository
-    private let entitlementRepository: EntitlementRepository
+    private let revenueCatRepository: RevenueCatEntitlementRepository
+    private var planTask: Task<Void, Never>?
     private let sessionCoordinator: SessionCoordinator
     private var observeTask: Task<Void, Never>?
 
     init(dependencies: AppDependencies) {
         authRepository = dependencies.authRepository
         accountRepository = dependencies.accountRepository
-        entitlementRepository = dependencies.entitlementRepository
+        revenueCatRepository = dependencies.revenueCatRepository
         sessionCoordinator = SessionCoordinator(authRepository: dependencies.authRepository)
     }
 
-    deinit { observeTask?.cancel() }
+    deinit { observeTask?.cancel(); planTask?.cancel() }
 
     func start() {
         guard observeTask == nil else { return }
@@ -48,11 +49,18 @@ final class AccountViewModel: ObservableObject {
         }
         uiState.isLoading = true
         uiState.errorMessage = nil
+        if planTask == nil {
+            planTask = Task { [weak self] in
+                guard let self else { return }
+                for await state in self.revenueCatRepository.observeState() {
+                    self.uiState.planBadge = PlanBadge.from(state: state)
+                }
+            }
+        }
         observeTask = Task { [weak self] in
             guard let self else { return }
             for await result in self.accountRepository.observeAccountSummary(uid: uid) {
                 if Task.isCancelled { return }
-                let status = await self.entitlementRepository.currentStatus()
                 switch result {
                 case let .success(summary):
                     self.uiState.isLoading = false
@@ -62,7 +70,6 @@ final class AccountViewModel: ObservableObject {
                     self.uiState.approximateAreaLabel = summary.approximateAreaLabel
                     self.uiState.supporterBadge = summary.supporterBadge
                     self.uiState.isBusinessOwner = summary.isBusinessOwner
-                    self.uiState.planBadge = PlanBadge.from(status)
                 case .failure:
                     self.uiState.isLoading = false
                     self.uiState.errorMessage = "Couldn't load your account."

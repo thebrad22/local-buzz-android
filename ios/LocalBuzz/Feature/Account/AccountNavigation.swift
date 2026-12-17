@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Account's own sub-destinations. Mirrors Android's `AccountRoutes`.
-/// Routes whose screens depend on domains not yet ported (Blocks, Billing,
+/// Routes whose screens depend on domains not yet ported (Blocks,
 /// Notifications, Buzz Guidelines)
 /// are not listed — their rows show a "Coming soon" alert (see `AccountFlowView`).
 enum AccountRoute: Hashable {
@@ -14,6 +14,8 @@ enum AccountRoute: Hashable {
     case feedback
     case export
     case delete
+    case subscriptionStatus
+    case paywall
 }
 
 /// The Account tab. Owns its own `NavigationStack`; also hosts the
@@ -43,7 +45,7 @@ struct AccountFlowView: View {
                 onOpenSaved: { path.append(DetailRoute.saved) },
                 onOpenTrips: onOpenTrips,
                 onOpenBusinesses: { path.append(BusinessManagementRoute.list) },
-                onOpenSubscription: { comingSoon("Subscription") },
+                onOpenSubscription: { path.append(AccountRoute.subscriptionStatus) },
                 onOpenLocation: { path.append(AccountRoute.location) },
                 onOpenInterests: { path.append(AccountRoute.interests) },
                 onOpenNotifications: { comingSoon("Notification settings") },
@@ -94,6 +96,14 @@ struct AccountFlowView: View {
             HelpScreen(onOpenFeedback: { path.append(AccountRoute.feedback) })
         case .about:
             AboutScreen(onOpenPrivacy: { path.append(AccountRoute.privacy) })
+        case .subscriptionStatus:
+            StateObjectHost(AccountSubscriptionViewModel(dependencies: dependencies)) { vm in
+                AccountSubscriptionScreen(viewModel: vm, onUpgrade: { path.append(AccountRoute.paywall) })
+            }
+        case .paywall:
+            StateObjectHost(SubscriptionViewModel(dependencies: dependencies)) { vm in
+                SubscriptionScreen(viewModel: vm, onNavigateBack: { path.removeLast() })
+            }
         case .feedback:
             StateObjectHost(FeedbackViewModel(dependencies: dependencies)) { vm in
                 FeedbackScreen(viewModel: vm, onNavigateBack: { path.removeLast() })

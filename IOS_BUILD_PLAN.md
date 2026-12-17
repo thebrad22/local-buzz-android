@@ -1068,3 +1068,35 @@ What shipped, under `ios/LocalBuzz/`:
 **NEXT_CHUNK_HANDOFF:**
 1. Mac-verify all sixteen outstanding chunks together.
 2. Remaining: 3c's Buzz/Engagement/Blocks remainder, 11 Buzz, 12 Billing, 13 Notifications, 15 Analytics wiring, 16 Polish, business discovery. Replace the remaining `comingSoon` rows in `AccountFlowView` as 12/13/3c/11 land.
+
+### Chunk 12 — Billing: RevenueCat entitlements, paywall, subscription status (2026-12-17)
+
+**Status: source written, build verification NOT run — no Swift toolchain in this Linux container.** No purchase, StoreKit or sandbox run was possible.
+
+Read in full: Android `core/billing/` (models, `EntitlementRepository`, all of `revenuecat/`), `RevenueCatEntitlementRepository`, `feature/subscription/` (UiState, ViewModel, Screen, `strings_subscription.xml`), `feature/account/subscription/`, `SubscriptionFeatureGates`, and every gate usage site (`grep` for `isProUnlocked`/`isProActive`/`entitlementStatus`/`SubscriptionRoute`). NOT read: `REVENUECAT_ANDROID.md`, `REVENUECAT_WEB_SETUP.md`, `STRIPE_SETUP.md`, `BILLING_BACKEND.md` (manual store/dashboard steps below are therefore from the chunk plan, not those docs).
+
+What shipped, under `ios/LocalBuzz/`:
+- `Core/Billing/RevenueCat/` — `RevenueCatModels` (constants `pro`/`localbuzz_pro_monthly`/`localbuzz_pro_yearly`, 7-state `RevenueCatEntitlementState`, snapshots, outcomes, `GateState`/`GeminiQuotaTier`/`SubscriptionGates`, analytics event names, `RevenueCatAvailability`), `RevenueCatClient` protocol, `LiveRevenueCatClient` (**the only file importing the SDK**), `IntroOfferText`, `RevenueCatIdentityCoordinator` (Firebase UID = App User ID; configure on first sign-in, `logIn` on switch, `logOut` on sign-out), `RevenueCatEntitlementRepository` (thin `EntitlementRepository` conformance + full `state`/`observeState()`/offerings/purchase/restore).
+- `Feature/Subscription/` — paywall (`SubscriptionViewModel`/`Screen`) and Account → Subscription status (`AccountSubscriptionViewModel`/`Screen`).
+- `AppDependencies.revenueCatRepository`; `entitlementRepository` now defaults to it (replacing `NoOpEntitlementRepository`), so Home's sponsored ranking and the Gemini discovery quota client now read real entitlements with no further change. `start()` is called at launch when Firebase is configured.
+- Account: Subscription row → status screen → "Upgrade to Pro" → paywall (same two-screen shape as Android); Account header's plan line now observes real state (BILLING_ISSUE now reachable).
+- `LocalBuzzTests/Chunk12BillingTests.swift`.
+
+**Decisions / deviations:**
+1. **iOS copy adaptations** (store-specific only): recurring disclosure says "Settings > Apple ID > Subscriptions"; restore-not-found says "Apple ID"; manage URL for App Store = RevenueCat `managementURL`, falling back to `https://apps.apple.com/account/subscriptions` (Android hard-codes a Play deep link).
+2. SDK key comes from Info.plist `RevenueCatPublicSDKKey` (same pattern as Maps/Gemini). Missing ⇒ `.notConfigured` (distinct state, never "free").
+3. `isFromCache` is always false: the iOS SDK doesn't expose cache provenance, so the "Offline — last known status" banner won't appear.
+4. Intro-offer text: only free trials are formatted ("7 days free"); paid intro prices return nil. (Android's own formatter is still a `null` stub.)
+5. **Debug-menu entitlement override not ported** (belongs with the unported Debug screen). `SubscriptionFeatureGates`' per-feature flows are collapsed into the pure `SubscriptionGates.gateState/quotaTier(for:)` functions; call `revenueCatRepository.observeState()` and map.
+6. The `RevenueCatUI` product listed in `project.yml` is unused (we use our own paywall, like Android).
+
+**Manual steps still required (cannot be done in code):** add `RevenueCatPublicSDKKey` (the **public** iOS SDK key, never the secret) to Info.plist; add an iOS app to the same RevenueCat project; create App Store Connect subscriptions `localbuzz_pro_monthly` / `localbuzz_pro_yearly`, attach them to the `pro` entitlement and the `default` offering; add the In-App Purchase capability in Xcode; test with a StoreKit config/sandbox account.
+
+**Known issues / unverified:**
+1. No build/test/lint run. Highest-risk compile points: RevenueCat 5.x API names in `LiveRevenueCatClient` (`customerInfoStream`, `PurchaseResultData`, `introductoryDiscount.paymentMode`, `SubscriptionPeriod.Unit`, `Store` cases, `ErrorCode` cases), and `NSLock.withLock` usage.
+2. Chunk 11 (Buzz) doesn't exist yet, so its gate stub does not exist to resolve; when 11 is written it must read `SubscriptionGates.gateState(for: revenueCatRepository.state)` and navigate to `AccountRoute.paywall`-equivalent (the paywall is currently only reachable from Account).
+3. Server-side entitlement enforcement (webhook → `entitlements/{uid}`, Gemini quotas) is backend work not present on the Spark plan.
+
+**NEXT_CHUNK_HANDOFF:**
+1. Mac-verify all seventeen outstanding chunks together; first compile will surface the RevenueCat API mismatches above.
+2. Remaining: 3c's Buzz/Engagement/Blocks remainder, 11 Buzz (use the gates above), 13 Notifications, 15 Analytics wiring, 16 Polish, business discovery. Account rows still "Coming soon": Notifications (13), Blocked users (3c), Community Guidelines (11).

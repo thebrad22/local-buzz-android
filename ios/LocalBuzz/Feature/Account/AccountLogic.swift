@@ -6,9 +6,18 @@ import Foundation
 enum PlanBadge: Equatable {
     case free, pro, billingIssue, unknown
 
-    /// iOS's `EntitlementStatus` (Chunk 12 not yet written) only carries
-    /// `isProActive`/`configurationState`, so BILLING_ISSUE is not reachable
-    /// yet; an unconfigured billing SDK reads as UNKNOWN (blank line).
+    /// Legacy thin-status mapping (no billing-issue detail) — superseded by
+    /// `from(state:)` now that Chunk 12 exists; kept for callers/tests.
+    /// Mirrors Android's `RevenueCatEntitlementState.toPlanBadge()`.
+    static func from(state: RevenueCatEntitlementState) -> PlanBadge {
+        switch state {
+        case .pro: return .pro
+        case .billingIssue: return .billingIssue
+        case .free, .expired: return .free
+        default: return .unknown
+        }
+    }
+
     static func from(_ status: EntitlementStatus) -> PlanBadge {
         if status.isProActive { return .pro }
         return status.configurationState == .configured ? .free : .unknown

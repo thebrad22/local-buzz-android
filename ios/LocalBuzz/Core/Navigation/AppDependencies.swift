@@ -74,6 +74,10 @@ final class AppDependencies: ObservableObject {
     let privacyRepository: PrivacyRepository
     let dataExportRepository: DataExportRepository
     let accountDeletionRepository: AccountDeletionRepository
+    /// Added in Chunk 12 — the real RevenueCat-backed entitlement source.
+    /// `entitlementRepository` (the thin protocol Home/Gemini quota read) is
+    /// this same instance unless a test injects another.
+    let revenueCatRepository: RevenueCatEntitlementRepository
 
     init(
         firebaseAvailability: FirebaseAvailability = DefaultFirebaseAvailability(),
@@ -102,7 +106,8 @@ final class AppDependencies: ObservableObject {
         profileImageRepository: ProfileImageRepository? = nil,
         privacyRepository: PrivacyRepository? = nil,
         dataExportRepository: DataExportRepository? = nil,
-        accountDeletionRepository: AccountDeletionRepository? = nil
+        accountDeletionRepository: AccountDeletionRepository? = nil,
+        revenueCatClient: RevenueCatClient? = nil
     ) {
         self.firebaseAvailability = firebaseAvailability
         self.authRepository = authRepository ?? FirebaseAuthRepositoryImpl(firebaseAvailability: firebaseAvailability)
@@ -135,7 +140,20 @@ final class AppDependencies: ObservableObject {
         )
         self.recentSearchesStore = recentSearchesStore ?? UserDefaultsRecentSearchesStore()
         self.reportRepository = reportRepository ?? ReportRepositoryImpl(firebaseAvailability: firebaseAvailability)
-        self.entitlementRepository = entitlementRepository ?? NoOpEntitlementRepository()
+        // Chunk 12: real RevenueCat-backed repository replaces the no-op stub.
+        let publicApiKey = RevenueCatAvailability.publicApiKey
+        let resolvedRevenueCatClient = revenueCatClient ?? LiveRevenueCatClient()
+        let resolvedRevenueCatRepository = RevenueCatEntitlementRepository(
+            client: resolvedRevenueCatClient,
+            identityCoordinator: RevenueCatIdentityCoordinator(
+                client: resolvedRevenueCatClient,
+                authRepository: self.authRepository,
+                publicApiKey: publicApiKey
+            ),
+            publicApiKey: publicApiKey
+        )
+        self.revenueCatRepository = resolvedRevenueCatRepository
+        self.entitlementRepository = entitlementRepository ?? resolvedRevenueCatRepository
         self.homeLocationStore = homeLocationStore ?? UserDefaultsHomeLocationStore()
         self.businessManagementRepository = businessManagementRepository ?? BusinessManagementRepositoryImpl(
             firebaseAvailability: firebaseAvailability,
@@ -158,6 +176,10 @@ final class AppDependencies: ObservableObject {
         self.privacyRepository = privacyRepository ?? PrivacyRepositoryImpl(firebaseAvailability: firebaseAvailability)
         self.dataExportRepository = dataExportRepository ?? DataExportRepositoryImpl(firebaseAvailability: firebaseAvailability)
         self.accountDeletionRepository = accountDeletionRepository ?? AccountDeletionRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        // Begin identity tracking + the first CustomerInfo refresh at launch.
+        // Skipped when Firebase isn't configured (previews/tests): the
+        // coordinator listens to Firebase Auth.
+        if firebaseAvailability.isConfigured { resolvedRevenueCatRepository.start() }
         let resolvedExternalEventDiscoveryRepository = externalEventDiscoveryRepository ?? ExternalEventDiscoveryRepositoryImpl(
             firebaseAvailability: firebaseAvailability,
             quotaClient: EventDiscoveryQuotaClient(entitlementRepository: self.entitlementRepository),
