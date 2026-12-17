@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// Account's own sub-destinations. Mirrors Android's `AccountRoutes`.
-/// Routes whose screens depend on domains not yet ported (Blocks,
-/// Buzz Guidelines)
+/// Routes whose screens depend on domains not yet ported (Buzz Guidelines)
 /// are not listed — their rows show a "Coming soon" alert (see `AccountFlowView`).
 enum AccountRoute: Hashable {
     case editProfile
@@ -17,6 +16,7 @@ enum AccountRoute: Hashable {
     case subscriptionStatus
     case paywall
     case notificationSettings
+    case blockedUsers
 }
 
 /// The Account tab. Owns its own `NavigationStack`; also hosts the
@@ -50,7 +50,7 @@ struct AccountFlowView: View {
                 onOpenLocation: { path.append(AccountRoute.location) },
                 onOpenInterests: { path.append(AccountRoute.interests) },
                 onOpenNotifications: { path.append(AccountRoute.notificationSettings) },
-                onOpenBlockedUsers: { comingSoon("Blocked users") },
+                onOpenBlockedUsers: { path.append(AccountRoute.blockedUsers) },
                 onOpenPrivacy: { path.append(AccountRoute.privacy) },
                 onOpenHelp: { path.append(AccountRoute.help) },
                 onOpenFeedback: { path.append(AccountRoute.feedback) },
@@ -97,6 +97,10 @@ struct AccountFlowView: View {
             HelpScreen(onOpenFeedback: { path.append(AccountRoute.feedback) })
         case .about:
             AboutScreen(onOpenPrivacy: { path.append(AccountRoute.privacy) })
+        case .blockedUsers:
+            StateObjectHost(BlockedUsersViewModel(dependencies: dependencies)) { vm in
+                BlockedUsersScreen(viewModel: vm)
+            }
         case .notificationSettings:
             StateObjectHost(NotificationSettingsViewModel(dependencies: dependencies)) { vm in
                 NotificationSettingsScreen(viewModel: vm)

@@ -86,6 +86,9 @@ final class AppDependencies: ObservableObject {
     let notificationPreferencesRepository: NotificationPreferencesRepository
     let pushTokenService: PushTokenService
     let notificationRouter: NotificationRouter
+    /// Added in 3c-remainder — Buzz channel/message/reaction data and blocks.
+    let buzzRepository: BuzzRepository
+    let blockRepository: BlockRepository
 
     init(
         firebaseAvailability: FirebaseAvailability = DefaultFirebaseAvailability(),
@@ -118,7 +121,9 @@ final class AppDependencies: ObservableObject {
         revenueCatClient: RevenueCatClient? = nil,
         notificationRepository: NotificationRepository? = nil,
         fcmTokenRepository: FcmTokenRepository? = nil,
-        notificationPreferencesRepository: NotificationPreferencesRepository? = nil
+        notificationPreferencesRepository: NotificationPreferencesRepository? = nil,
+        buzzRepository: BuzzRepository? = nil,
+        blockRepository: BlockRepository? = nil
     ) {
         self.firebaseAvailability = firebaseAvailability
         self.authRepository = authRepository ?? FirebaseAuthRepositoryImpl(firebaseAvailability: firebaseAvailability)
@@ -197,6 +202,8 @@ final class AppDependencies: ObservableObject {
             fcmTokenRepository: resolvedFcmTokenRepository,
             tokenProvider: { firebaseAvailability.isConfigured ? (try? await Messaging.messaging().token()) : nil }
         )
+        self.buzzRepository = buzzRepository ?? BuzzRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.blockRepository = blockRepository ?? BlockRepositoryImpl(firebaseAvailability: firebaseAvailability)
         let resolvedAuthRepository = self.authRepository
         self.notificationRouter = NotificationRouter(
             deepLinkCoordinator: self.deepLinkCoordinator,

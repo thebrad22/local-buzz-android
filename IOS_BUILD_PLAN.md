@@ -1130,3 +1130,24 @@ What shipped, under `ios/LocalBuzz/`:
 **NEXT_CHUNK_HANDOFF:**
 1. Mac-verify all eighteen outstanding chunks together.
 2. Remaining: 3c's Buzz/Engagement/Blocks remainder, 11 Buzz (wire `.buzzThread` in `NotificationRouter.route` and read the subscription gates), 15 Analytics wiring, 16 Polish, business discovery. Account rows still "Coming soon": Blocked users (3c), Community Guidelines (11).
+
+### Chunk 3c-remainder — Buzz/Block data layer + Blocked Users (2026-12-17)
+
+**Built (written blind — build verification NOT run):**
+- Domain: `Domain/Model/Buzz.swift` (`Block`, `BuzzChannel`+status, `BuzzMessage`, `BuzzMessagePage`, `BuzzModerationCheckResult`, `ModerationStatus`, `BuzzReactionEmoji` (closed set of 6), `BuzzReaction`, `BuzzReactionSummary` + `summarize(myUid:)`); `Domain/Repository/BuzzRepository.swift` (`BuzzRepository`, `BlockRepository`).
+- Data: `BuzzDto.swift`, `BuzzMapper.swift` (create/edit/soft-delete/reaction maps; create map forces `moderationStatus: approved`, empty labels/counts), `BuzzRepositoriesImpl.swift` (channels incl. geo `center` query, live tail + older page + replies, send with optional image upload to `buzz/{channel}/{uid}/{msgId}/{msgId}.jpg` before creating the doc, edit, soft delete, reactions, `moderateBuzzMessage` callable, moderator status/label writes, blocks).
+- Use cases: `ObserveVisibleBuzzMessagesUseCase` (client-side block filtering), `ResolveNearestBuzzChannelUseCase` (50 mi default).
+- UI: Account → "Blocked users" row now opens the real screen (`Feature/Account/BlockedUsers/`).
+- `AppDependencies.buzzRepository` / `.blockRepository`. Engagement was already shipped in Chunk 7 — nothing further.
+- Tests: `Chunk3cBuzzBlocksTests.swift`.
+
+**Known issues / deviations:**
+1. No build/test run. Riskiest: `@DocumentID` memberwise inits in the test, `putDataAsync` progress closure Sendable-ness, `mapStream` generic over non-Sendable snapshots.
+2. Missing doc → `.notFound` (Android's `!!` would throw); image compression uses UIKit's renderer rather than Android's sampled decode, same limits (1600 px, JPEG 85→50, 8 MB cap).
+3. Reaction writes and `moderateBuzzMessage` are expected to fail until the rules change/Blaze plan land (same as Android).
+4. Block *action* (blocking a user from Buzz) belongs to Chunk 11's UI.
+
+**NEXT_CHUNK_HANDOFF:**
+1. Mac-verify all nineteen outstanding chunks together.
+2. Remaining: 11 Buzz (UI; wire `.buzzThread` in `NotificationRouter.route`, subscription gates), 15 Analytics wiring, 16 Polish, business discovery. Account row still "Coming soon": Community Guidelines (11).
+
