@@ -971,3 +971,38 @@ What shipped, under `ios/LocalBuzz/`:
 1. Mac-verify all thirteen outstanding chunks together, then mark them verified.
 2. **8b (Business management UI)** is the only remaining independent iOS feature chunk besides 3c's remainder; 11/15 stay blocked on 3c's Buzz/Engagement/Blocks domain.
 3. Chunk 14 must add the Saved Items entry point (item 2 above).
+
+### Chunk 8b — Business management: UI (2026-12-17)
+
+**Status: source written, build verification NOT run — same Windows/no-Xcode constraint as every prior chunk** (Linux container, no Swift toolchain, so not even a syntax check was possible). This is now a **14-chunk verification backlog (1, 2, 3a, 4, 3b, 6, 5, 8a, 9a, 10a, 9b, 10b, 7, 8b)** that needs one combined Mac session.
+
+Read in full: every file under Android's `feature/business/` except `discovery/` (routes, nav graph, list, dashboard, edit, verification, analytics, register, events, specials), `ContentLifecycle.kt`, `ProfileCompleteness.kt`, `BusinessProfileValidation.kt`, `BusinessHoursValidation.kt`, `BusinessCategory.kt`, `BusinessRegistrationPointerStore.kt`, `GeocodingRepository.kt`. Built against 8a's `BusinessManagementRepository`.
+
+What shipped, under `ios/LocalBuzz/`:
+
+- `Domain/UseCase/Business/` — `ContentLifecycle`, `ProfileCompleteness`, `BusinessCategory`, `BusinessProfileValidation`, `BusinessHoursValidation` (all 8a skipped; pure, ported 1:1 incl. error wording).
+- `Feature/Business/List|Dashboard|Edit|Verification|Analytics|Register|Events|Specials/` — `*UiState` + `*ViewModel` + `*Screen` for My Businesses, dashboard (Draft/Published/Expired tabs + per-row lifecycle actions), edit business, verification request, analytics cards, the 6-step registration stepper (identity → contact → location → hours → images → review, write-through drafts, resume pointer), event editor and special editor (create/edit, preview, save draft, publish/unpublish/duplicate/delete, client-generated working id reused on retry).
+- `Feature/Business/BusinessManagementNavigation.swift` — `BusinessManagementRoute` + `.businessManagementDestinations(dependencies:path:)`, containers own ViewModels via `@StateObject`. Android's `popUpTo` cases map to `removeLast()` + `append` (register→dashboard, duplicate→edit new copy).
+- `Feature/Business/BusinessSupport.swift` — Kotlin-default-arg helpers on the repository (`patchBusinessProfile`/`patchBusinessLocation`, default `limit` 50), `PickImageButton` (PhotosPicker), `PickDocumentButton` (`fileImporter`), `UserDefaultsBusinessRegistrationPointerStore`, label formatters, checkbox/radio/menu primitives.
+- `LocalBuzzTests/Chunk8bBusinessUITests.swift` — lifecycle rules, completeness weights, category vocabulary, all validators (incl. overnight/overlap hours), tab→status mapping, labels, per-screen validation helpers, cost/window fallbacks, pointer store round-trip, route hashing.
+
+**Key porting decisions:**
+
+1. **Geocoding reuses `LocationRepository.resolveManual`** (like 9b's create-trip) instead of porting Android's separate `GeocodingRepository`; it returns a label-only selection with `geo == nil` where Android returns `null`, so `resolved.geo ?? state.geo` is behaviorally identical.
+2. **Parity kept even where Android is rough:** event/special start/end are raw **epoch-seconds** text fields (not date pickers), category/cost shown as raw wire values, "Closed" checkbox hours editor, edit screen has no category picker, no delete confirmation dialogs, dashboard doesn't reload when returning from an editor. Android's non-wrapping button rows scroll horizontally on iOS so nothing is clipped.
+3. **Registration "claim" prefill (`RegisterBusinessPrefill`) is deferred** to the business-discovery chunk, which is the only caller.
+4. **Resume-draft pointer** is `UserDefaults` (Android: Preferences DataStore), keyed per uid, same two fields.
+5. The type scale has no `titleLarge`/`headlineSmall`; Android uses Material's un-overridden defaults, so `BusinessTextStyles` hard-codes 22/24pt.
+
+**Known issues / unverified:**
+
+1. **No build/test/lint run** (no Swift compiler). Likely first-compile fixes: non-Sendable captures in `MyBusinessesViewModel`/`BusinessAnalyticsViewModel` task groups, single-argument `onChange(of:)` deprecation warnings (kept so iOS 16 still builds), `@Published private(set)` mutation from `transition` closures.
+2. **Backend rules blockers carry over from Android (`BUSINESS_MANAGEMENT.md` §5/§6):** logo/cover/event/special/verification uploads, `analyticsDaily` reads and `setBusinessStatus` fail with `.permissionDenied` for non-admin owners until `storage.rules`/`firestore.rules` change. Not an iOS bug.
+3. **No entry point yet.** Android reaches this graph from Account → My Businesses (Chunk 14). Chunk 14 should do `path.append(BusinessManagementRoute.list)`; its stack must call both `.businessManagementDestinations(...)` and `.detailDestinations(...)` (the dashboard pushes `DetailRoute` for "View listing"/"View public page").
+4. **Verification document/Photos pickers need Info.plist usage strings only if the photo library is accessed outside `PhotosPicker`** — it isn't, so none were added.
+5. **Manager-access screens** the master plan's Chunk 8 list mentions do not exist in Android's `feature/business` (managers are only a read-side role), so none were invented.
+6. Business-discovery UI (`feature/business/discovery/`) remains its own future chunk.
+
+**NEXT_CHUNK_HANDOFF:**
+1. Mac-verify all fourteen outstanding chunks together, then mark them verified.
+2. Remaining iOS work: 3c's Buzz/Engagement/Blocks remainder (blocks 11/15), 11 Buzz, 12 Billing, 13 Notifications, 14 Account (must add the My Businesses and Saved Items entry points), 15 Analytics wiring, 16 Polish, and the separate business-discovery chunk.
