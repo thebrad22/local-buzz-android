@@ -58,7 +58,7 @@ struct RootView: View {
         case .onboarding:
             OnboardingFlowView(dependencies: dependencies, onCompleted: { resolver.start() })
         case .main:
-            MainTabView()
+            MainTabView(onSignedOut: { resolver.start() })
         case .accountStatus, .deletionPending:
             NavigationStack {
                 AccountStatusView(

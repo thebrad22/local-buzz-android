@@ -1006,3 +1006,32 @@ What shipped, under `ios/LocalBuzz/`:
 **NEXT_CHUNK_HANDOFF:**
 1. Mac-verify all fourteen outstanding chunks together, then mark them verified.
 2. Remaining iOS work: 3c's Buzz/Engagement/Blocks remainder (blocks 11/15), 11 Buzz, 12 Billing, 13 Notifications, 14 Account (must add the My Businesses and Saved Items entry points), 15 Analytics wiring, 16 Polish, and the separate business-discovery chunk.
+
+### Chunk 14a — Account: home, profile, interests, location, static screens (2026-12-17)
+
+**Status: source written, build verification NOT run — no Swift toolchain in this Linux container (not even a syntax check).** This is the **a-half** of Chunk 14: everything Android's `feature/account/` offers whose iOS dependencies already exist. The rest is deferred as **14b** (below).
+
+Read in full: Android `AccountScreen/ViewModel/UiState/Navigation`, `editprofile/`, `interests/`, `location/`, `help/`, `about/`, `privacy/`. NOT read (deferred with their screens): `feedback/`, `export/`, `delete/`, `blockedusers/`, `subscription/`, `ACCOUNT_PRIVACY.md`, `ADMIN_OPERATIONS.md`.
+
+What shipped, under `ios/LocalBuzz/`:
+
+- `Feature/Account/AccountScreen|ViewModel|Navigation.swift` — the Account tab (`AccountFlowView`, own `NavigationStack`), profile header, all four sections with Android's row titles/order, sign-out confirmation (via `SessionCoordinator`, then `MainTabView(onSignedOut:)` → `RootView` re-runs `AppStartResolver`).
+- `Feature/Account/EditProfile/`, `Interests/`, `Location/`, `Support/SupportScreens.swift` (Help, About, Privacy) — ported screen-for-screen with verbatim strings.
+- `Feature/Account/AccountLogic.swift` — pure logic (plan badge, validation, gender mapping, ISO dates, interest toggling, radius clamp, recents).
+- `Domain/Repository/ProfileImageRepository.swift` + `Data/Repository/ProfileImageRepositoryImpl.swift` — promoted from the onboarding uploader (upload delegates to it; delete via `Storage.reference(forURL:)`).
+- `AppDependencies` gained `publicProfileRepository`, `accountRepository`, `profileImageRepository`. `MainTabView` `.account` now hosts `AccountFlowView`; "My trips" switches to the Trips tab.
+- Entry points wired: Saved items → `DetailRoute.saved`; My businesses → `BusinessManagementRoute.list` (stack registers `.detailDestinations` + `.businessManagementDestinations`).
+- `LocalBuzzTests/Chunk14AccountTests.swift`.
+
+**Deferred to 14b (rows show a "Coming soon" alert):** Subscription (Chunk 12), Notifications (Chunk 13), Blocked users (needs 3c Blocks domain), Send feedback, Export my data, Delete account (need feedback/export/deletion repositories + reauth), Community Guidelines (Chunk 11), Debug info (debug-only, intentionally skipped).
+
+**Known issues / unverified:**
+1. No build/test/lint run. Likely first-compile fixes: `Binding(get:set:)` with method references, `onChange` single-argument form (iOS 16), main-actor isolation in VM tasks.
+2. Plan line can't show "billing issue" yet: iOS `EntitlementStatus` has only `isProActive`/`configurationState` (Chunk 12). Unconfigured billing reads as blank (Android UNKNOWN).
+3. Android's permission launcher has no iOS counterpart: "Use current location" calls `getCurrentDeviceLocation()` directly, which prompts. Moderator/admin flags aren't surfaced (Android uses them only for the debug menu).
+4. Edit-profile photo upload has no progress fraction (indeterminate spinner).
+5. Profile-photo writes depend on the same storage/firestore rules as Android; not verified against the emulator.
+
+**NEXT_CHUNK_HANDOFF:**
+1. Mac-verify all fifteen outstanding chunks together.
+2. Remaining: 14b (above), 3c's Buzz/Engagement/Blocks remainder, 11 Buzz, 12 Billing, 13 Notifications, 15 Analytics wiring, 16 Polish, business discovery. As 12/13/3c land, replace the matching `comingSoon` rows in `AccountFlowView`.

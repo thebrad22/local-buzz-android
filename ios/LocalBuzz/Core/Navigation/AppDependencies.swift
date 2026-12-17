@@ -65,6 +65,11 @@ final class AppDependencies: ObservableObject {
     /// Added in Chunk 7 — carries a Universal Link / deep-link destination
     /// from `onOpenURL` to the Home tab's navigation stack.
     let deepLinkCoordinator: DeepLinkCoordinator
+    /// Added in Chunk 14 (Account) — profile/account reads+writes and the
+    /// profile-photo upload/delete repository promoted from onboarding.
+    let publicProfileRepository: PublicProfileRepository
+    let accountRepository: AccountRepository
+    let profileImageRepository: ProfileImageRepository
 
     init(
         firebaseAvailability: FirebaseAvailability = DefaultFirebaseAvailability(),
@@ -87,7 +92,10 @@ final class AppDependencies: ObservableObject {
         tripRepository: TripRepository? = nil,
         externalEventDiscoveryRepository: ExternalEventDiscoveryRepository? = nil,
         engagementRepository: EngagementRepository? = nil,
-        deepLinkCoordinator: DeepLinkCoordinator? = nil
+        deepLinkCoordinator: DeepLinkCoordinator? = nil,
+        publicProfileRepository: PublicProfileRepository? = nil,
+        accountRepository: AccountRepository? = nil,
+        profileImageRepository: ProfileImageRepository? = nil
     ) {
         self.firebaseAvailability = firebaseAvailability
         self.authRepository = authRepository ?? FirebaseAuthRepositoryImpl(firebaseAvailability: firebaseAvailability)
@@ -132,6 +140,14 @@ final class AppDependencies: ObservableObject {
         self.tripRepository = tripRepository ?? TripRepositoryImpl(firebaseAvailability: firebaseAvailability)
         self.engagementRepository = engagementRepository ?? EngagementRepositoryImpl(firebaseAvailability: firebaseAvailability)
         self.deepLinkCoordinator = deepLinkCoordinator ?? DeepLinkCoordinator()
+        let resolvedPublicProfileRepository = publicProfileRepository ?? PublicProfileRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.publicProfileRepository = resolvedPublicProfileRepository
+        self.accountRepository = accountRepository ?? AccountRepositoryImpl(
+            firebaseAvailability: firebaseAvailability,
+            userRepository: self.userRepository,
+            publicProfileRepository: resolvedPublicProfileRepository
+        )
+        self.profileImageRepository = profileImageRepository ?? ProfileImageRepositoryImpl(firebaseAvailability: firebaseAvailability)
         let resolvedExternalEventDiscoveryRepository = externalEventDiscoveryRepository ?? ExternalEventDiscoveryRepositoryImpl(
             firebaseAvailability: firebaseAvailability,
             quotaClient: EventDiscoveryQuotaClient(entitlementRepository: self.entitlementRepository),

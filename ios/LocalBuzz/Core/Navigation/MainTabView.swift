@@ -12,6 +12,9 @@ import SwiftUI
 struct MainTabView: View {
     @EnvironmentObject private var dependencies: AppDependencies
     @State private var selection: TopLevelDestination = .home
+    /// Called after the Account tab's sign-out completes — the host
+    /// (`RootView`) re-runs `AppStartResolver`.
+    var onSignedOut: () -> Void = {}
 
     var body: some View {
         TabView(selection: $selection) {
@@ -49,7 +52,16 @@ struct MainTabView: View {
             // Chunk 9b — real Trips feature, replacing the placeholder. Owns
             // its own `NavigationStack` internally (`TripsFlowView`).
             TripsFlowView(dependencies: dependencies)
-        case .buzz, .account:
+        case .account:
+            // Chunk 14 — real Account feature (14a: home, edit profile,
+            // interests, location, help/about/privacy). Owns its own
+            // `NavigationStack` internally (`AccountFlowView`).
+            AccountFlowView(
+                dependencies: dependencies,
+                onOpenTrips: { selection = .trips },
+                onSignedOut: onSignedOut
+            )
+        case .buzz:
             NavigationStack {
                 PlaceholderTabView(destination: destination)
             }
