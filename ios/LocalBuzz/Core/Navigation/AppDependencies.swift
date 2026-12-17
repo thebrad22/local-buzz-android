@@ -91,6 +91,9 @@ final class AppDependencies: ObservableObject {
     let blockRepository: BlockRepository
     /// Added in Chunk 11 — moderator-claim check backing Buzz's moderator actions.
     let buzzModeratorStatus: BuzzModeratorStatusDataSource
+    /// Added in Chunk 15 — the privacy-guarded 19-event logger and the Remote Config snapshot.
+    let privacyAnalyticsLogger: PrivacyAnalyticsLogger
+    let appConfigRepository: AppConfigRepository
 
     init(
         firebaseAvailability: FirebaseAvailability = DefaultFirebaseAvailability(),
@@ -126,7 +129,9 @@ final class AppDependencies: ObservableObject {
         notificationPreferencesRepository: NotificationPreferencesRepository? = nil,
         buzzRepository: BuzzRepository? = nil,
         blockRepository: BlockRepository? = nil,
-        buzzModeratorStatus: BuzzModeratorStatusDataSource? = nil
+        buzzModeratorStatus: BuzzModeratorStatusDataSource? = nil,
+        privacyAnalyticsLogger: PrivacyAnalyticsLogger? = nil,
+        appConfigRepository: AppConfigRepository? = nil
     ) {
         self.firebaseAvailability = firebaseAvailability
         self.authRepository = authRepository ?? FirebaseAuthRepositoryImpl(firebaseAvailability: firebaseAvailability)
@@ -208,6 +213,8 @@ final class AppDependencies: ObservableObject {
         self.buzzRepository = buzzRepository ?? BuzzRepositoryImpl(firebaseAvailability: firebaseAvailability)
         self.blockRepository = blockRepository ?? BlockRepositoryImpl(firebaseAvailability: firebaseAvailability)
         self.buzzModeratorStatus = buzzModeratorStatus ?? FirebaseBuzzModeratorStatusDataSource(firebaseAvailability: firebaseAvailability)
+        self.privacyAnalyticsLogger = privacyAnalyticsLogger ?? DefaultPrivacyAnalyticsLogger(analyticsLogger: self.analyticsLogger)
+        self.appConfigRepository = appConfigRepository ?? DefaultAppConfigRepository(firebaseAvailability: firebaseAvailability)
         let resolvedAuthRepository = self.authRepository
         self.notificationRouter = NotificationRouter(
             deepLinkCoordinator: self.deepLinkCoordinator,

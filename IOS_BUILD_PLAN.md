@@ -1172,3 +1172,23 @@ What shipped, under `ios/LocalBuzz/`:
 1. Mac-verify all twenty outstanding chunks together.
 2. Remaining: 15 Analytics wiring, 16 Polish, business discovery (Gemini).
 
+### Chunk 15 — Analytics & config wiring (2026-12-17)
+
+**Audit result (the main finding):** Android's *call sites* are already fully mirrored on iOS. A name-by-name diff of every `analyticsLogger.logEvent(...)` call across the Android tree vs `ios/LocalBuzz` matches 1:1 (content_card_opened ×10, content_saved ×5, directions_opened, content_shared, home_*, explore_*, *_detail_viewed, all RevenueCat paywall events). Every `recordEngagement` call site in Android's Event/Special/Business detail and Report view-models (save/unsave, share, directions, calendar/ticket/source/offer/coupon/phone/website/social, detail view, report submitted) has an iOS counterpart from Chunk 7; the callable name/payload is identical (`EngagementRepositoryImpl`). Nothing was missed.
+
+**Built (written blind — build verification NOT run):**
+- `Core/Analytics/AnalyticsEvents.swift`: the closed 19-event `AnalyticsEvent` enum (names identical to `ANALYTICS_EVENT_NAMES`), `SensitiveParamGuard` (same 18 key patterns), `ConsentState`/`ConsentStore` (`UserDefaults`; analytics on, crash reporting on, marketing off by default), `DefaultPrivacyAnalyticsLogger` (consent gate → key filter → raw logger).
+- `Core/Config/AppConfig.swift`: `AppConfigContract` (24 specs + `searchRadiusOptions`, same defaults/clamp bounds), `AppConfigSnapshot`, `DefaultAppConfigRepository` over Firebase Remote Config (defaults applied once, synchronous reads, swallowed refresh failures, 0 s debug / 1 h release fetch interval), `MaintenanceGate`, `SemanticVersion`/`VersionGate`.
+- `AppDependencies.privacyAnalyticsLogger` / `.appConfigRepository`; tests in `Chunk15AnalyticsConfigTests.swift`.
+
+**Deviations / known issues:**
+1. Parity with Android: `PrivacyAnalyticsLogger`, the gates and `AppConfigRepository` are **infrastructure only** — Android feature code doesn't call the 19-event logger, nothing calls `refresh()` except the (unported) admin Config screen, and no UI consumes `MaintenanceGate`/`VersionGate`/feature flags. iOS matches; wiring them in would be new behavior, not a port. If product wants them live, that's a cross-platform decision.
+2. No consent-toggle UI exists on Android either, so none was added.
+3. `AdminCrashReporter` is unused on Android (admin module isn't ported) — skipped. Crashlytics itself is not yet linked on iOS (not in `project.yml`).
+4. The Firestore-`appConfig` vs Remote Config split documented in `ANALYTICS_AND_CONFIG.md` §3 (admin writes don't reach the read path) is inherited as-is.
+5. No build/test run.
+
+**NEXT_CHUNK_HANDOFF:**
+1. Mac-verify all twenty-one outstanding chunks together.
+2. Remaining: 16 Polish, business discovery (Gemini).
+
