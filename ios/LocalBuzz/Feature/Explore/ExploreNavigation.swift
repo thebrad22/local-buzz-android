@@ -13,15 +13,18 @@ enum ExploreRoute: Hashable {
     case filters
     case map
     case destination
+    /// Business discovery ("Can't find it?") — a self-contained flow seeded from Explore's active location.
+    case discoverBusinesses(label: String, latitude: Double, longitude: Double)
 }
 
 /// Event/Special/Business detail and Report are real (Chunk 7) via
-/// `DetailRoute`. Business discovery (Chunk 8) is still a placeholder.
+/// `DetailRoute`; business discovery is a real flow
+/// (`BusinessDiscoveryFlowView`) whose "Claim" action pushes the
+/// registration wizard (`BusinessManagementRoute.registerPrefilled`).
 struct ExploreFlowView: View {
     let dependencies: AppDependencies
     @StateObject private var viewModel: ExploreViewModel
     @State private var path = NavigationPath()
-    @State private var placeholderMessage: String?
 
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
@@ -56,14 +59,18 @@ struct ExploreFlowView: View {
                     ExploreMapScreen(viewModel: viewModel, onOpenEvent: openEvent, onOpenSpecial: openSpecial, onOpenBusiness: openBusiness)
                 case .destination:
                     ExploreDestinationScreen(viewModel: viewModel, onNavigateBack: { path.removeLast() })
+                case .discoverBusinesses(let label, let latitude, let longitude):
+                    BusinessDiscoveryFlowView(
+                        destinationLabel: label,
+                        destinationGeo: GeoLocation(latitude: latitude, longitude: longitude),
+                        dependencies: dependencies,
+                        onNavigateBack: { path.removeLast() },
+                        onClaim: { prefill in path.append(BusinessManagementRoute.registerPrefilled(prefill)) }
+                    )
                 }
             }
             .detailDestinations(dependencies: dependencies, path: $path)
-        }
-        .alert("Coming soon", isPresented: Binding(get: { placeholderMessage != nil }, set: { if !$0 { placeholderMessage = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(placeholderMessage ?? "")
+            .businessManagementDestinations(dependencies: dependencies, path: $path)
         }
     }
 
@@ -86,7 +93,9 @@ struct ExploreFlowView: View {
         path.append(DetailRoute.report(entityType: entityType, entityId: entityId))
     }
 
+    /// Mirrors Android's `onDiscoverBusinesses`: only navigates when Explore's active location has coordinates.
     private func discoverBusinesses() {
-        placeholderMessage = "Business discovery is coming in a later update."
+        guard let location = viewModel.uiState.activeLocation, let geo = location.geo else { return }
+        path.append(ExploreRoute.discoverBusinesses(label: location.label, latitude: geo.latitude, longitude: geo.longitude))
     }
 }

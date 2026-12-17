@@ -4,8 +4,8 @@ import Foundation
 /// images → review). Every step writes straight through to the real
 /// `businesses/{businessId}` draft document; a `UserDefaults` pointer
 /// remembers which draft/step to resume. Mirrors Android's
-/// `RegisterBusinessViewModel` — except the discovery "Claim" prefill, which
-/// belongs to the (separate) business-discovery chunk.
+/// `RegisterBusinessViewModel`, including the optional discovery "Claim"
+/// prefill (`RegisterBusinessPrefill`).
 @MainActor
 final class RegisterBusinessViewModel: ObservableObject {
     @Published private(set) var uiState = RegisterBusinessUiState()
@@ -15,12 +15,14 @@ final class RegisterBusinessViewModel: ObservableObject {
     private let locationRepository: LocationRepository
     private let pointerStore: BusinessRegistrationPointerStore
     private let uid: String?
+    private let prefill: RegisterBusinessPrefill?
 
-    init(dependencies: AppDependencies, pointerStore: BusinessRegistrationPointerStore = UserDefaultsBusinessRegistrationPointerStore()) {
+    init(dependencies: AppDependencies, prefill: RegisterBusinessPrefill? = nil, pointerStore: BusinessRegistrationPointerStore = UserDefaultsBusinessRegistrationPointerStore()) {
         self.businessManagementRepository = dependencies.businessManagementRepository
         self.businessRepository = dependencies.businessRepository
         self.locationRepository = dependencies.locationRepository
         self.pointerStore = pointerStore
+        self.prefill = prefill
         self.uid = dependencies.authRepository.currentUser()?.uid
         resumeDraftIfAny()
     }
@@ -82,12 +84,14 @@ final class RegisterBusinessViewModel: ObservableObject {
     private func resumeDraftIfAny() {
         guard let currentUid = uid else {
             uiState.isLoadingDraft = false
+            applyPrefill()
             return
         }
         Task { [weak self] in
             guard let self else { return }
             guard let pointer = pointerStore.load(uid: currentUid) else {
                 uiState.isLoadingDraft = false
+                applyPrefill()
                 return
             }
             switch await businessRepository.getBusiness(businessId: pointer.businessId) {
@@ -118,6 +122,21 @@ final class RegisterBusinessViewModel: ObservableObject {
                 uiState.isLoadingDraft = false
             }
         }
+    }
+
+    /// Applied only on a fresh wizard (no draft resumed) -- claiming a
+    /// discovered business only ever seeds the wizard's initial fields,
+    /// never overwrites an in-progress draft.
+    private func applyPrefill() {
+        guard let prefill else { return }
+        uiState.name = prefill.name
+        uiState.category = prefill.category
+        uiState.description = prefill.description ?? ""
+        uiState.email = prefill.email ?? ""
+        uiState.phone = prefill.phone ?? ""
+        uiState.websiteUrl = prefill.websiteUrl ?? ""
+        uiState.addressLine1 = prefill.addressLine1 ?? ""
+        uiState.geo = prefill.geo
     }
 
     private func onNextStep() {

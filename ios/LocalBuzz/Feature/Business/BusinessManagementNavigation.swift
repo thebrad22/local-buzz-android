@@ -11,6 +11,8 @@ import SwiftUI
 enum BusinessManagementRoute: Hashable {
     case list
     case register
+    /// Reached from business discovery's "Claim this business" — the same wizard, seeded from the candidate.
+    case registerPrefilled(RegisterBusinessPrefill)
     case dashboard(businessId: String)
     case edit(businessId: String)
     case verification(businessId: String)
@@ -41,7 +43,9 @@ private struct BusinessManagementDestinationView: View {
         case .list:
             MyBusinessesContainer(dependencies: dependencies, path: $path)
         case .register:
-            RegisterBusinessContainer(dependencies: dependencies, path: $path)
+            RegisterBusinessContainer(dependencies: dependencies, prefill: nil, path: $path)
+        case .registerPrefilled(let prefill):
+            RegisterBusinessContainer(dependencies: dependencies, prefill: prefill, path: $path)
         case .dashboard(let id):
             BusinessDashboardContainer(businessId: id, dependencies: dependencies, path: $path)
         case .edit(let id):
@@ -88,8 +92,8 @@ private struct RegisterBusinessContainer: View {
     @StateObject private var viewModel: RegisterBusinessViewModel
     @Binding var path: NavigationPath
 
-    init(dependencies: AppDependencies, path: Binding<NavigationPath>) {
-        _viewModel = StateObject(wrappedValue: RegisterBusinessViewModel(dependencies: dependencies))
+    init(dependencies: AppDependencies, prefill: RegisterBusinessPrefill?, path: Binding<NavigationPath>) {
+        _viewModel = StateObject(wrappedValue: RegisterBusinessViewModel(dependencies: dependencies, prefill: prefill))
         _path = path
     }
 

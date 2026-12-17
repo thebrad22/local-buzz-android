@@ -1191,7 +1191,25 @@ What shipped, under `ios/LocalBuzz/`:
 ### Chunk 16 — Polish & App Store prep (2026-12-17) — PARTIAL (Mac/Apple-account items outstanding)
 Done: tap-target/trait fixes on four tap-gesture rows; Info.plist usage strings; `LaunchBackground` colour + `UILaunchScreen` config; `PrivacyInfo.xcprivacy`; `IOS_APP_STORE_PREP.md` (metadata draft, privacy label, ATS finding, open gaps). Details and the honest list of what was NOT done (VoiceOver/Dynamic Type runs, screenshots, TestFlight, AppIcon art, Google Sign-In URL scheme, store copy) are in that file. Nothing built or run.
 
+### Business discovery chunk — Gemini business discovery (2026-12-17)
+Android reference: `data/repository/ExternalBusinessDiscoveryRepositoryImpl.kt`, `data/datasource/businessdiscovery/*`, `feature/business/discovery/*`, `RegisterBusinessPrefill`. **Written blind — build verification NOT run.**
+
+**Built:**
+- Domain: `Domain/UseCase/BusinessDiscovery/BusinessDiscoveryContracts.swift` (request/result/quota/candidate/hours types, `DiscoveryBusinessCategories`).
+- Data: `Data/DataSource/BusinessDiscovery/` — provider contracts, `GeminiGroundedBusinessSearchProvider`, `GeminiBusinessExtractionProvider` (reuses `GeminiApiModels.swift`/`GeminiAvailability`/`executeGeminiRequestWithRetry` from Chunk 10 as flagged; all-or-nothing batch bounds check incl. weekday keys and `HH:mm`), `BusinessDiscoveryCandidateValidator` (same 150 mi / 50 cap / dedupe / confidence bands / candidate-id hash as Android), `BusinessDiscoveryQuotaClient` (own `businessDiscoverySearchCount`), `BusinessDiscoveryRegisteredExclusion` (geo query, 0.25 mi). `Data/Repository/ExternalBusinessDiscoveryRepository(+Impl)`: same pipeline as Android incl. auto-publish via `createDiscoveredBusiness`, best-effort event discovery for the same destination, Firestore read-back reconcile.
+- `AppDependencies.externalBusinessDiscoveryRepository`.
+- UI `Feature/Business/Discovery/`: Setup (inline category/radius chips, quota line), Results (loading phases, error/empty/quota/not-configured states, partial banner), Detail (status wording, hours, source, Visit Website/Original Source, Claim), card, `BusinessDiscoveryFlowView` (shared VM, same pattern as `TripEventDiscoveryFlowView`).
+- Entry: Explore's "Can't find it?" prompt now pushes `ExploreRoute.discoverBusinesses` (replacing the "Coming soon" alert); only navigates when Explore's active location has coordinates (as Android). Claim → `BusinessManagementRoute.registerPrefilled(RegisterBusinessPrefill)` → same wizard, `RegisterBusinessViewModel(prefill:)` applies it only on a fresh wizard (no resumed draft). `ExploreFlowView` now also registers `.businessManagementDestinations`.
+- Tests: `BusinessDiscoveryTests.swift`.
+
+**Deviations / notes:**
+1. Free-tier daily limit is 25 (not 5): Android's `BusinessDiscoveryQuotaClient` ships `FREE_DAILY_SEARCH_LIMIT = 25` with a `TEMP ... revert to 5` comment; mirrored as-is. iOS *event* quota still uses 5 (Chunk 10) — Android's event value not re-checked here.
+2. Search/Results/Detail hide the system nav bar and use `LocalBuzzTopBar` (as Android's Scaffold top bar) inside the flow's nested `NavigationStack`; swipe-back inside the nested stack pops its own screens, outer back is the Setup top bar's button. Unverified on device.
+3. The Setup/Results chip rows use a negative horizontal padding to cancel `FilterChipRow`'s own inset — cosmetic, check on a Mac.
+4. Backend caveat unchanged: the Gemini key must be present (`GeminiAPIKey` Info.plist entry — still not wired, same known gap as Chunk 10), `firestore.rules` must allow the `aiUsage` increment and client `businesses` create; nothing exercised end to end.
+5. Business-category icons use SF Symbols (`figure.run`, `bag.fill`, …) in place of Material icons.
+
 **NEXT_CHUNK_HANDOFF:**
-1. Gemini business-discovery chunk (`ExternalBusinessDiscoveryRepository`).
-2. Then Mac-verify all outstanding chunks and do the Chunk 16 MAC items.
+1. All planned chunks are now written. Next: Mac-verify all twenty-two outstanding chunks together (xcodegen, build, run tests/SwiftLint), then the Chunk 16 MAC items (`IOS_APP_STORE_PREP.md`).
+2. Then fix whatever the first compile surfaces — expect a long tail (nothing has ever been compiled).
 

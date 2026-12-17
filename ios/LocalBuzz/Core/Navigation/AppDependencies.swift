@@ -59,6 +59,10 @@ final class AppDependencies: ObservableObject {
     /// consumed by any Trips UI (Chunk 9b is unwritten) — available for that
     /// future chunk via `GeminiExternalEventDiscoveryService`.
     let externalEventDiscoveryRepository: ExternalEventDiscoveryRepository
+    /// Added in the business-discovery chunk — Gemini-powered discovery of
+    /// businesses not yet on LocalBuzz (direct client calls, no Cloud
+    /// Function; same architecture as `externalEventDiscoveryRepository`).
+    let externalBusinessDiscoveryRepository: ExternalBusinessDiscoveryRepository
     /// Added in Chunk 7 (Detail screens) — fire-and-forget client for the
     /// `recordEngagement` callable (not deployed: Spark plan, same as
     /// Android), used by Event/Special/Business detail.
@@ -115,6 +119,7 @@ final class AppDependencies: ObservableObject {
         businessManagementRepository: BusinessManagementRepository? = nil,
         tripRepository: TripRepository? = nil,
         externalEventDiscoveryRepository: ExternalEventDiscoveryRepository? = nil,
+        externalBusinessDiscoveryRepository: ExternalBusinessDiscoveryRepository? = nil,
         engagementRepository: EngagementRepository? = nil,
         deepLinkCoordinator: DeepLinkCoordinator? = nil,
         publicProfileRepository: PublicProfileRepository? = nil,
@@ -235,6 +240,13 @@ final class AppDependencies: ObservableObject {
             locationService: resolvedLocationRepository as? OnboardingLocationService ?? DefaultOnboardingLocationService()
         )
         self.externalEventDiscoveryRepository = resolvedExternalEventDiscoveryRepository
+        self.externalBusinessDiscoveryRepository = externalBusinessDiscoveryRepository ?? ExternalBusinessDiscoveryRepositoryImpl(
+            firebaseAvailability: firebaseAvailability,
+            quotaClient: BusinessDiscoveryQuotaClient(entitlementRepository: self.entitlementRepository),
+            businessRepository: resolvedBusinessRepository,
+            locationService: resolvedLocationRepository as? OnboardingLocationService ?? DefaultOnboardingLocationService(),
+            eventDiscoveryRepository: resolvedExternalEventDiscoveryRepository
+        )
         self.locationDiscoveryTrigger = locationDiscoveryTrigger ?? DefaultLocationDiscoveryTrigger(
             firebaseAvailability: firebaseAvailability,
             discoveryRepository: resolvedExternalEventDiscoveryRepository
