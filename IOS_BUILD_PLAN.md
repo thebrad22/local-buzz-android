@@ -1188,7 +1188,10 @@ What shipped, under `ios/LocalBuzz/`:
 4. The Firestore-`appConfig` vs Remote Config split documented in `ANALYTICS_AND_CONFIG.md` §3 (admin writes don't reach the read path) is inherited as-is.
 5. No build/test run.
 
+### Chunk 16 — Polish & App Store prep (2026-12-17) — PARTIAL (Mac/Apple-account items outstanding)
+Done: tap-target/trait fixes on four tap-gesture rows; Info.plist usage strings; `LaunchBackground` colour + `UILaunchScreen` config; `PrivacyInfo.xcprivacy`; `IOS_APP_STORE_PREP.md` (metadata draft, privacy label, ATS finding, open gaps). Details and the honest list of what was NOT done (VoiceOver/Dynamic Type runs, screenshots, TestFlight, AppIcon art, Google Sign-In URL scheme, store copy) are in that file. Nothing built or run.
+
 **NEXT_CHUNK_HANDOFF:**
-1. Mac-verify all twenty-one outstanding chunks together.
-2. Remaining: 16 Polish, business discovery (Gemini).
+1. Gemini business-discovery chunk (`ExternalBusinessDiscoveryRepository`).
+2. Then Mac-verify all outstanding chunks and do the Chunk 16 MAC items.
 

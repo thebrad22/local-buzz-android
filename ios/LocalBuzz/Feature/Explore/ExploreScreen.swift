@@ -111,10 +111,13 @@ struct ExploreScreen: View {
                         .padding(.vertical, LocalBuzzDimens.space8)
                         .background(LocalBuzzColors.surfaceVariant)
                         .clipShape(Capsule())
+                        .frame(minHeight: LocalBuzzDimens.minTouchTarget)
+                        .contentShape(Capsule())
                         .onTapGesture {
                             viewModel.onAction(.recentSearchSelected(entry))
                             onNavigateToResults()
                         }
+                        .accessibilityAddTraits(.isButton)
                     }
                 }
                 .padding(.horizontal, LocalBuzzDimens.space16)

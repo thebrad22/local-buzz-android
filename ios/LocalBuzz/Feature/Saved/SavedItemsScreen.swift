@@ -97,6 +97,7 @@ struct SavedItemsScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { if isOpenable { open(entry) } }
+            .accessibilityAddTraits(isOpenable ? .isButton : [])
             Button { viewModel.onAction(.unsave(entry)) } label: {
                 Image(systemName: LocalBuzzIcons.saved)
                     .frame(minWidth: LocalBuzzDimens.minTouchTarget, minHeight: LocalBuzzDimens.minTouchTarget)

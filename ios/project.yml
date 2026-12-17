@@ -38,7 +38,10 @@ targets:
       path: LocalBuzz/App/Info.plist
       properties:
         CFBundleDisplayName: LocalBuzz
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        NSLocationWhenInUseUsageDescription: LocalBuzz uses your location to show events, specials and businesses near you.
+        NSCalendarsWriteOnlyAccessUsageDescription: LocalBuzz adds trip stops to your calendar only when you choose to.
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UIBackgroundModes:

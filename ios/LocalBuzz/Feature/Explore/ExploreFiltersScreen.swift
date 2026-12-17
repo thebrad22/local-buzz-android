@@ -190,8 +190,11 @@ struct ExploreFiltersScreen: View {
             Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
             Text(label).font(LocalBuzzTextStyles.bodyLarge)
         }
+        .frame(minHeight: LocalBuzzDimens.minTouchTarget)
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     private func isAny(_ filter: ExploreDateFilter) -> Bool { if case .any = filter { return true }; return false }

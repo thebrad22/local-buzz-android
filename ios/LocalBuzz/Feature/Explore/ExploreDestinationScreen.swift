@@ -67,7 +67,10 @@ struct ExploreDestinationScreen: View {
         }
         .contentShape(Rectangle())
         .padding(.vertical, LocalBuzzDimens.space8)
+        .frame(minHeight: LocalBuzzDimens.minTouchTarget)
         .onTapGesture { viewModel.onAction(.destinationSelected(selection)) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 
     private func manualEntryForm(_ sheet: ExploreDestinationSheetUi) -> some View {
