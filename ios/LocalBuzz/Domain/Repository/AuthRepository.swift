@@ -43,8 +43,18 @@ protocol AuthRepository {
 
     func reauthenticateWithEmail(email: String, password: String) async -> DomainResult<Void>
     func reauthenticateWithGoogle(idToken: String) async -> DomainResult<Void>
+    /// iOS-only addition (Apple sign-in has no Android counterpart): Apple
+    /// users must be able to re-authenticate for account deletion.
+    func reauthenticateWithApple(identityToken: String, nonce: String) async -> DomainResult<Void>
 
     /// Synchronous, non-suspending snapshot of the current session — for
     /// call sites that just need a uid and don't want to await a stream.
     func currentUser() -> AuthUser?
+}
+
+extension AuthRepository {
+    /// Default so existing conformers/test doubles keep compiling.
+    func reauthenticateWithApple(identityToken: String, nonce: String) async -> DomainResult<Void> {
+        .failure(.backendUnavailable)
+    }
 }

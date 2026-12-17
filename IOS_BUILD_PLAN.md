@@ -1035,3 +1035,36 @@ What shipped, under `ios/LocalBuzz/`:
 **NEXT_CHUNK_HANDOFF:**
 1. Mac-verify all fifteen outstanding chunks together.
 2. Remaining: 14b (above), 3c's Buzz/Engagement/Blocks remainder, 11 Buzz, 12 Billing, 13 Notifications, 15 Analytics wiring, 16 Polish, business discovery. As 12/13/3c land, replace the matching `comingSoon` rows in `AccountFlowView`.
+
+### Chunk 14b — Account: feedback, data export, delete account (2026-12-17)
+
+**Status: source written, build verification NOT run — no Swift toolchain in this Linux container.**
+
+Read in full: Android `feedback/`, `export/`, `delete/`, `PrivacyRepository`, `DataExportRepository`, `AccountDeletionRepository` (+ impls, mappers, models), `InitiateAccountDeletionUseCase`, `OwnedBusinessesDataSource`. `ACCOUNT_PRIVACY.md`/`ADMIN_OPERATIONS.md` were NOT read; no in-app admin surface was ported.
+
+What shipped, under `ios/LocalBuzz/`:
+- Domain: `PrivacyRepository` (+`FeedbackCategory`), `DataExportRepository` + `DataExportRequest`/`DataExportStatus`, `AccountDeletionRepository` (+`BusinessDisposition[Choice]`), `UseCase/Account/InitiateAccountDeletion`.
+- Data: `AccountPrivacyRepositoriesImpl.swift` (feedback → Firestore `feedback`, same combined `message` field as Android; export/deletion via callables `requestDataExport`/`deleteDataExport`/`createDataExportDownload`/`requestAccountDeletion`; export history via Firestore listener, sorted in memory; owned businesses = `ownerUid` query).
+- Feature: `Feature/Account/Feedback|Export|Delete/` (UiState+ViewModel+Screen), rows and Help's feedback links now live.
+- `AppDependencies`: `privacyRepository`, `dataExportRepository`, `accountDeletionRepository`.
+- Tests added to `Chunk14AccountTests.swift` (`Chunk14bAccountTests`).
+
+**Decisions / deviations:**
+1. **Apple re-auth added** (`AuthRepository.reauthenticateWithApple`, protocol-extension default so test fakes still compile). Android has no Apple; without it Apple users could not complete deletion (App Store requires in-app deletion). Google/Apple re-auth reuse the Auth chunk's buttons.
+2. Sign-in method choice: Android's `firstOrNull()` on a list; iOS `Set` is unordered, so priority is google > apple > email.
+3. `observeLatestDeletionRequest`/`cancelDeletion` not ported (no screen uses them yet; belongs with a pending-deletion status UI).
+4. After a successful deletion request the flow calls `onSignedOut` (re-runs `AppStartResolver`), same as Android's `onDeletionRequested = onSignedOut`.
+5. Account destinations now own their ViewModels through `StateObjectHost` (@StateObject) so host re-renders don't reset forms (also applied to 14a screens).
+6. Feedback "Details" uses `TextEditor` (design-system text field has no multiline).
+
+**Known issues / unverified:**
+1. No build/test/lint run. Possible first-compile fixes: `Sendable` capture of the `[String: Any]` payload in `AccountDeletionRepositoryImpl.requestDeletion`; `AsyncThrowingStream` wrapper in `DataExportRepositoryImpl.observeExportRequests`.
+2. Export and deletion callables are not deployed (Spark plan, same as Android) — those screens fail gracefully with their error messages until the backend ships.
+3. Feedback writes depend on the existing `feedback` Firestore rule.
+4. The Subscription step's copy says "Account > Subscription", but that row is still a "Coming soon" alert until Chunk 12.
+
+**Still "Coming soon" in Account:** Subscription (12), Notifications (13), Blocked users (3c Blocks), Community Guidelines (11), Debug info (skipped).
+
+**NEXT_CHUNK_HANDOFF:**
+1. Mac-verify all sixteen outstanding chunks together.
+2. Remaining: 3c's Buzz/Engagement/Blocks remainder, 11 Buzz, 12 Billing, 13 Notifications, 15 Analytics wiring, 16 Polish, business discovery. Replace the remaining `comingSoon` rows in `AccountFlowView` as 12/13/3c/11 land.

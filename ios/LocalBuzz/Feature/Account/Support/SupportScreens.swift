@@ -111,3 +111,18 @@ struct PrivacyScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+/// Checkbox + label row (Android `Row { Checkbox; Text }`).
+struct LabeledCheckbox: View {
+    let isOn: Bool
+    let label: String
+    let onToggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            CheckboxButton(isOn: isOn, onToggle: onToggle)
+            Text(label).font(LocalBuzzTextStyles.bodyMedium)
+            Spacer(minLength: 0)
+        }
+    }
+}

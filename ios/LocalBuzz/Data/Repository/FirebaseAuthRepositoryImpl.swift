@@ -110,6 +110,13 @@ final class FirebaseAuthRepositoryImpl: AuthRepository {
         return await authCall(firebaseAvailability) { try await user.reauthenticate(with: credential) }
     }
 
+    func reauthenticateWithApple(identityToken: String, nonce: String) async -> DomainResult<Void> {
+        guard firebaseAvailability.isConfigured else { return .failure(.backendUnavailable) }
+        guard let user = auth.currentUser else { return .failure(.notAuthenticated) }
+        let credential = OAuthProvider.credential(providerID: .apple, idToken: identityToken, rawNonce: nonce)
+        return await authCall(firebaseAvailability) { try await user.reauthenticate(with: credential) }
+    }
+
     func currentUser() -> AuthUser? {
         guard firebaseAvailability.isConfigured else { return nil }
         return auth.currentUser?.toAuthUser()

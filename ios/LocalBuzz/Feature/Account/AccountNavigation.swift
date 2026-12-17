@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Account's own sub-destinations. Mirrors Android's `AccountRoutes`.
 /// Routes whose screens depend on domains not yet ported (Blocks, Billing,
-/// Notifications, feedback/export/deletion repositories, Buzz Guidelines)
+/// Notifications, Buzz Guidelines)
 /// are not listed — their rows show a "Coming soon" alert (see `AccountFlowView`).
 enum AccountRoute: Hashable {
     case editProfile
@@ -11,6 +11,9 @@ enum AccountRoute: Hashable {
     case privacy
     case help
     case about
+    case feedback
+    case export
+    case delete
 }
 
 /// The Account tab. Owns its own `NavigationStack`; also hosts the
@@ -47,10 +50,10 @@ struct AccountFlowView: View {
                 onOpenBlockedUsers: { comingSoon("Blocked users") },
                 onOpenPrivacy: { path.append(AccountRoute.privacy) },
                 onOpenHelp: { path.append(AccountRoute.help) },
-                onOpenFeedback: { comingSoon("Send feedback") },
+                onOpenFeedback: { path.append(AccountRoute.feedback) },
                 onOpenAbout: { path.append(AccountRoute.about) },
-                onOpenExport: { comingSoon("Export my data") },
-                onOpenDelete: { comingSoon("Delete account") },
+                onOpenExport: { path.append(AccountRoute.export) },
+                onOpenDelete: { path.append(AccountRoute.delete) },
                 onSignedOut: onSignedOut
             )
             .navigationDestination(for: AccountRoute.self) { route in
@@ -74,23 +77,54 @@ struct AccountFlowView: View {
     private func destination(for route: AccountRoute) -> some View {
         switch route {
         case .editProfile:
-            EditProfileScreen(
-                viewModel: EditProfileViewModel(dependencies: dependencies),
-                onNavigateBack: { path.removeLast() }
-            )
+            StateObjectHost(EditProfileViewModel(dependencies: dependencies)) { vm in
+                EditProfileScreen(viewModel: vm, onNavigateBack: { path.removeLast() })
+            }
         case .location:
-            LocationSettingsScreen(viewModel: LocationSettingsViewModel(dependencies: dependencies))
+            StateObjectHost(LocationSettingsViewModel(dependencies: dependencies)) { vm in
+                LocationSettingsScreen(viewModel: vm)
+            }
         case .interests:
-            InterestsScreen(
-                viewModel: InterestsViewModel(dependencies: dependencies),
-                onNavigateBack: { path.removeLast() }
-            )
+            StateObjectHost(InterestsViewModel(dependencies: dependencies)) { vm in
+                InterestsScreen(viewModel: vm, onNavigateBack: { path.removeLast() })
+            }
         case .privacy:
             PrivacyScreen(onOpenGuidelines: { comingSoon("Community Guidelines") })
         case .help:
-            HelpScreen(onOpenFeedback: { comingSoon("Send feedback") })
+            HelpScreen(onOpenFeedback: { path.append(AccountRoute.feedback) })
         case .about:
             AboutScreen(onOpenPrivacy: { path.append(AccountRoute.privacy) })
+        case .feedback:
+            StateObjectHost(FeedbackViewModel(dependencies: dependencies)) { vm in
+                FeedbackScreen(viewModel: vm, onNavigateBack: { path.removeLast() })
+            }
+        case .export:
+            StateObjectHost(DataExportViewModel(dependencies: dependencies)) { vm in
+                DataExportScreen(viewModel: vm)
+            }
+        case .delete:
+            StateObjectHost(AccountDeletionViewModel(dependencies: dependencies)) { vm in
+                AccountDeletionScreen(
+                    viewModel: vm,
+                    onNavigateBack: { path.removeLast() },
+                    onDeletionRequested: onSignedOut
+                )
+            }
         }
     }
+}
+
+/// Owns a destination's ViewModel via `@StateObject` so a re-render of the
+/// host stack (e.g. the "Coming soon" alert state changing) doesn't recreate
+/// it and drop in-progress form state.
+struct StateObjectHost<VM: ObservableObject, Content: View>: View {
+    @StateObject private var viewModel: VM
+    private let content: (VM) -> Content
+
+    init(_ make: @autoclosure @escaping () -> VM, @ViewBuilder content: @escaping (VM) -> Content) {
+        _viewModel = StateObject(wrappedValue: make())
+        self.content = content
+    }
+
+    var body: some View { content(viewModel) }
 }

@@ -65,3 +65,65 @@ final class Chunk14AccountTests: XCTestCase {
         XCTAssertEqual(next.first, "new")
     }
 }
+
+final class Chunk14bAccountTests: XCTestCase {
+    func testDeletionValidationRequiresSubscriptionAck() {
+        XCTAssertEqual(
+            InitiateAccountDeletion.validate(ownedBusinesses: [], businessDispositions: [], acknowledgedSubscriptionWarning: false),
+            "Acknowledge subscription handling before continuing."
+        )
+        XCTAssertNil(InitiateAccountDeletion.validate(ownedBusinesses: [], businessDispositions: [], acknowledgedSubscriptionWarning: true))
+    }
+
+    func testFinalConfirmationIsCaseSensitive() {
+        var s = AccountDeletionUiState()
+        s.finalConfirmationText = "delete"
+        XCTAssertFalse(s.canConfirmFinalDeletion)
+        s.finalConfirmationText = " DELETE "
+        XCTAssertTrue(s.canConfirmFinalDeletion)
+        s.isSubmitting = true
+        XCTAssertFalse(s.canConfirmFinalDeletion)
+    }
+
+    func testStepNavigationSkipsBusinessesWhenNone() {
+        var s = AccountDeletionUiState()
+        XCTAssertEqual(s.stepAfterSubscription, .reauthentication)
+        s.currentStep = .reauthentication
+        XCTAssertEqual(s.stepBefore, .subscription)
+        s.currentStep = .finalConfirmation
+        XCTAssertEqual(s.stepBefore, .reauthentication)
+    }
+
+    func testSignInMethodPriority() {
+        XCTAssertEqual(SignInMethod.primary(of: [.email, .google]), .google)
+        XCTAssertEqual(SignInMethod.primary(of: [.email]), .email)
+        XCTAssertEqual(SignInMethod.primary(of: []), .unknown)
+    }
+
+    func testDispositionWriteMap() {
+        let d = BusinessDisposition(businessId: "b1", choice: .requestSupportReview, transferToUid: nil)
+        XCTAssertEqual(d.writeMap["choice"] as? String, "request_support_review")
+        XCTAssertTrue(d.writeMap["transferToUid"] is NSNull)
+    }
+
+    func testExportCanRequestGating() {
+        var s = DataExportUiState()
+        XCTAssertTrue(s.canRequestExport)
+        s.requests = [DataExportRequest(id: "1", uid: "u", status: .processing, failureReason: nil, requestedAt: nil, processedAt: nil, expiresAt: nil)]
+        XCTAssertFalse(s.canRequestExport)
+        s.requests = [DataExportRequest(id: "1", uid: "u", status: .ready, failureReason: nil, requestedAt: nil, processedAt: nil, expiresAt: nil)]
+        XCTAssertTrue(s.canRequestExport)
+        XCTAssertEqual(DataExportStatus.fromValue("bogus"), .unknown)
+        XCTAssertEqual(DataExportStatus.ready.displayLabel, "Ready to download")
+    }
+
+    func testFeedbackCanSubmit() {
+        var s = FeedbackUiState()
+        XCTAssertFalse(s.canSubmit)
+        s.subject = "Hi"; s.details = "  "
+        XCTAssertFalse(s.canSubmit)
+        s.details = "Body"
+        XCTAssertTrue(s.canSubmit)
+        XCTAssertEqual(FeedbackCategory.bugReport.rawValue, "bug_report")
+    }
+}

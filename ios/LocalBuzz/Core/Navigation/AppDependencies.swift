@@ -70,6 +70,10 @@ final class AppDependencies: ObservableObject {
     let publicProfileRepository: PublicProfileRepository
     let accountRepository: AccountRepository
     let profileImageRepository: ProfileImageRepository
+    /// Added in Chunk 14b — feedback, data export and account deletion.
+    let privacyRepository: PrivacyRepository
+    let dataExportRepository: DataExportRepository
+    let accountDeletionRepository: AccountDeletionRepository
 
     init(
         firebaseAvailability: FirebaseAvailability = DefaultFirebaseAvailability(),
@@ -95,7 +99,10 @@ final class AppDependencies: ObservableObject {
         deepLinkCoordinator: DeepLinkCoordinator? = nil,
         publicProfileRepository: PublicProfileRepository? = nil,
         accountRepository: AccountRepository? = nil,
-        profileImageRepository: ProfileImageRepository? = nil
+        profileImageRepository: ProfileImageRepository? = nil,
+        privacyRepository: PrivacyRepository? = nil,
+        dataExportRepository: DataExportRepository? = nil,
+        accountDeletionRepository: AccountDeletionRepository? = nil
     ) {
         self.firebaseAvailability = firebaseAvailability
         self.authRepository = authRepository ?? FirebaseAuthRepositoryImpl(firebaseAvailability: firebaseAvailability)
@@ -148,6 +155,9 @@ final class AppDependencies: ObservableObject {
             publicProfileRepository: resolvedPublicProfileRepository
         )
         self.profileImageRepository = profileImageRepository ?? ProfileImageRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.privacyRepository = privacyRepository ?? PrivacyRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.dataExportRepository = dataExportRepository ?? DataExportRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.accountDeletionRepository = accountDeletionRepository ?? AccountDeletionRepositoryImpl(firebaseAvailability: firebaseAvailability)
         let resolvedExternalEventDiscoveryRepository = externalEventDiscoveryRepository ?? ExternalEventDiscoveryRepositoryImpl(
             firebaseAvailability: firebaseAvailability,
             quotaClient: EventDiscoveryQuotaClient(entitlementRepository: self.entitlementRepository),
