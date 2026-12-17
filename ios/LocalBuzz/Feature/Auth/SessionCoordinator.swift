@@ -17,8 +17,16 @@ import Foundation
 /// persisted draft store is built.
 struct SessionCoordinator {
     let authRepository: AuthRepository
+    /// Chunk 13: removes this install's FCM token (with the pre-sign-out uid,
+    /// while Firestore rules still allow it) before signing out — Android's
+    /// `RemoveFcmTokenUseCase` step. Optional so existing call sites/tests that
+    /// don't pass it keep working.
+    var pushTokenService: PushTokenService?
 
     func signOut() async {
+        if let pushTokenService, let uid = authRepository.currentUser()?.uid {
+            await pushTokenService.removeToken(uid: uid)
+        }
         _ = await authRepository.signOut()
     }
 }

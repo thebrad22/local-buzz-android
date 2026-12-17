@@ -32,7 +32,10 @@ struct RootView: View {
             }
         }
         .environmentObject(dependencies)
-        .onAppear { resolver.start() }
+        .onAppear {
+            resolver.start()
+            PushBridge.shared.attach(tokenService: dependencies.pushTokenService, router: dependencies.notificationRouter)
+        }
         .onOpenURL { url in dependencies.deepLinkCoordinator.handle(url) }
     }
 
@@ -49,7 +52,7 @@ struct RootView: View {
                 VerifyEmailView(
                     viewModel: VerifyEmailViewModel(
                         authRepository: dependencies.authRepository,
-                        sessionCoordinator: SessionCoordinator(authRepository: dependencies.authRepository)
+                        sessionCoordinator: SessionCoordinator(authRepository: dependencies.authRepository, pushTokenService: dependencies.pushTokenService)
                     ),
                     onVerified: { resolver.start() },
                     onSignedOut: { resolver.start() }
@@ -65,7 +68,7 @@ struct RootView: View {
                     viewModel: AccountStatusViewModel(
                         authRepository: dependencies.authRepository,
                         userRepository: dependencies.userRepository,
-                        sessionCoordinator: SessionCoordinator(authRepository: dependencies.authRepository)
+                        sessionCoordinator: SessionCoordinator(authRepository: dependencies.authRepository, pushTokenService: dependencies.pushTokenService)
                     ),
                     onSignedOut: { resolver.start() }
                 )

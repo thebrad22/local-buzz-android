@@ -2,7 +2,7 @@ import Foundation
 
 /// Structured notification-preferences map — `users/{uid}/private/profile.notificationPreferences`.
 /// Mirrors Android's `NotificationPreferences`.
-struct NotificationPreferences {
+struct NotificationPreferences: Equatable {
     var savedEventReminders: Bool = true
     var eventChanges: Bool = true
     var expiringSpecials: Bool = true

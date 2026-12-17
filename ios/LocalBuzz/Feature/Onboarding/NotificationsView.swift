@@ -69,6 +69,7 @@ struct NotificationsView: View {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
             DispatchQueue.main.async {
                 viewModel.notificationPermissionState = granted ? .granted : .denied
+                if granted { UIApplication.shared.registerForRemoteNotifications() }
             }
         }
     }

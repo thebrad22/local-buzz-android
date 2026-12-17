@@ -1100,3 +1100,33 @@ What shipped, under `ios/LocalBuzz/`:
 **NEXT_CHUNK_HANDOFF:**
 1. Mac-verify all seventeen outstanding chunks together; first compile will surface the RevenueCat API mismatches above.
 2. Remaining: 3c's Buzz/Engagement/Blocks remainder, 11 Buzz (use the gates above), 13 Notifications, 15 Analytics wiring, 16 Polish, business discovery. Account rows still "Coming soon": Notifications (13), Blocked users (3c), Community Guidelines (11).
+
+### Chunk 13 — Notifications: push plumbing, feed, detail, settings (2026-12-17)
+
+**Built (written blind — no Swift toolchain here; build verification NOT run):**
+- Domain: `AppNotification`, `NotificationTypes`, `NotificationDestination` + `resolveNotificationDestination` (allowlist; raw `deepLink` is never opened), `NotificationTimeFormatter`; repositories `NotificationRepository`, `FcmTokenRepository` (platform `ios`), `NotificationPreferencesRepository` (merge write to `users/{uid}/private/profile`).
+- Data: Firestore impls in `Data/Repository/NotificationRepositoriesImpl.swift`.
+- Push plumbing (`Core/Notifications/`): `PushAppDelegate` via `@UIApplicationDelegateAdaptor` (APNs token → `Messaging.apnsToken`, FCM token refresh, foreground banner/sound/badge, tap → router), `PushBridge`, `PushTokenService` (register/touch-throttled-4h/remove; token id = SHA-256(per-install UUID) first 32 hex), `PendingNotificationDeepLinkStore`, `NotificationRouter`.
+- Tap routing reuses Chunk 7's `DeepLinkCoordinator` (`open(_:)` added) for event/special/business; trips go to the Trips tab (`pendingTripId`); a tap while signed out is held and routed after Main appears.
+- Sign-out removes the FCM token with the pre-sign-out uid (`SessionCoordinator.pushTokenService`).
+- Screens (`Feature/Notifications/`): Notification Center (Home bell → `HomeRoute.notifications`), Detail, Settings (also Account → Notifications row via `AccountRoute.notificationSettings`).
+- Config: `aps-environment` added to `LocalBuzz.entitlements`; `UIBackgroundModes: remote-notification` and `CODE_SIGN_ENTITLEMENTS` added to `project.yml` (the entitlements file was previously not referenced by the project, so Associated Domains was also not being applied — now it is).
+- Tests: `Chunk13NotificationsTests.swift` (resolver, time formatter, token id vector, stores, toggles, overlay logic).
+
+**Manual steps (cannot be done here):**
+1. Apple Developer: enable Push Notifications for the App ID; create an APNs auth key (.p8).
+2. Firebase Console → Project settings → Cloud Messaging → upload the APNs key.
+3. In Xcode confirm the Push Notifications + Background Modes (Remote notifications) capabilities show after `xcodegen`. Use `aps-environment` = `production` for release builds.
+4. Backend notification Cloud Functions are not deployed (Spark plan), same as Android — push delivery cannot be tested end to end.
+
+**Known issues / deviations:**
+1. No build/test run. Riskiest compile points: `UNUserNotificationCenterDelegate` async method signatures, `Messaging.messaging().token()` async throws, `StateObjectHost` autoclosure use in `HomeRoute` destinations.
+2. Buzz-thread notification taps do nothing until Chunk 11 (no destination exists).
+3. Data-export/account-deletion taps don't navigate (same as Android's `AccountArea`).
+4. "Mark as unread" and "Dismiss" are client-side only (rules forbid client un-read/delete), as on Android.
+5. iOS permission has no re-promptable "denied" state: a denial maps to Android's PERMANENTLY_DENIED copy ("Open settings"). Android notification channels have no iOS equivalent.
+6. The center's per-row ⋯ and the toolbar overflow use SwiftUI `Menu`.
+
+**NEXT_CHUNK_HANDOFF:**
+1. Mac-verify all eighteen outstanding chunks together.
+2. Remaining: 3c's Buzz/Engagement/Blocks remainder, 11 Buzz (wire `.buzzThread` in `NotificationRouter.route` and read the subscription gates), 15 Analytics wiring, 16 Polish, business discovery. Account rows still "Coming soon": Blocked users (3c), Community Guidelines (11).

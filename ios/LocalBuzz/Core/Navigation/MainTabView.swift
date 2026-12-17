@@ -35,6 +35,17 @@ struct MainTabView: View {
         .onReceive(dependencies.deepLinkCoordinator.$pendingRoute.compactMap { $0 }) { _ in
             selection = .home
         }
+        // Notification taps: trip reminders land on the Trips tab; a tap that
+        // arrived while signed out is routed now that Main is showing. Also
+        // registers this install's FCM token and refreshes `lastSeenAt`.
+        .onReceive(dependencies.notificationRouter.$pendingTripId.compactMap { $0 }) { _ in
+            selection = .trips
+        }
+        .task {
+            dependencies.notificationRouter.consumePending()
+            await dependencies.pushTokenService.registerCurrentToken()
+            await dependencies.pushTokenService.touchLastSeenIfStale()
+        }
     }
 
     @ViewBuilder

@@ -50,6 +50,10 @@ struct TripsFlowView: View {
             }
             .detailDestinations(dependencies: dependencies, path: $path)
         }
+        .onReceive(dependencies.notificationRouter.$pendingTripId.compactMap { $0 }) { tripId in
+            path.append(TripsRoute.detail(tripId: tripId))
+            dependencies.notificationRouter.consumeTrip()
+        }
         .alert("Coming soon", isPresented: Binding(get: { placeholderMessage != nil }, set: { if !$0 { placeholderMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {

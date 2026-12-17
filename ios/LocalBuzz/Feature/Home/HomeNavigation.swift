@@ -7,11 +7,13 @@ import SwiftUI
 /// established. Mirrors Android's `feature.home.homeScreen(navController)`.
 enum HomeRoute: Hashable {
     case seeAll(HomeSection)
+    case notifications
+    case notificationDetail(id: String)
+    case notificationSettings
 }
 
 /// Event/Special/Business detail are real (Chunk 7) via `DetailRoute`.
-/// Notifications is still Chunk 13's — tapping the bell shows a "coming soon"
-/// placeholder until that chunk lands. Also the entry point for incoming
+/// The bell opens the Notification Center (Chunk 13). Also the entry point for incoming
 /// Universal Links (`DeepLinkCoordinator`), matching Android where a deep link
 /// resolves onto the shared back stack.
 struct HomeFlowView: View {
@@ -43,6 +45,23 @@ struct HomeFlowView: View {
                         section: section, viewModel: viewModel,
                         onOpenEvent: openEvent, onOpenSpecial: openSpecial, onOpenBusiness: openBusiness
                     )
+                case .notifications:
+                    StateObjectHost(NotificationCenterViewModel(dependencies: dependencies)) { vm in
+                        NotificationCenterScreen(
+                            viewModel: vm,
+                            onOpenSettings: { path.append(HomeRoute.notificationSettings) },
+                            onOpenDetail: { id in path.append(HomeRoute.notificationDetail(id: id)) },
+                            onNavigate: openNotificationDestination
+                        )
+                    }
+                case .notificationDetail(let id):
+                    StateObjectHost(NotificationDetailViewModel(notificationId: id, dependencies: dependencies)) { vm in
+                        NotificationDetailScreen(viewModel: vm, onOpen: openNotificationDestination)
+                    }
+                case .notificationSettings:
+                    StateObjectHost(NotificationSettingsViewModel(dependencies: dependencies)) { vm in
+                        NotificationSettingsScreen(viewModel: vm)
+                    }
                 }
             }
             .detailDestinations(dependencies: dependencies, path: $path)
@@ -71,6 +90,19 @@ struct HomeFlowView: View {
     }
 
     private func openNotifications() {
-        placeholderMessage = "Your notification feed is coming in a future update."
+        path.append(HomeRoute.notifications)
+    }
+
+    /// Feed-row / detail "Open": same allowlisted destinations as a push tap.
+    /// Events, specials and businesses push onto this stack; trips switch tabs
+    /// via the router; Buzz threads have no iOS target until the Buzz chunk.
+    private func openNotificationDestination(_ destination: NotificationDestination) {
+        switch destination {
+        case .event(let id): openEvent(id)
+        case .special(let id): openSpecial(id)
+        case .business(let id): openBusiness(id)
+        case .trip, .buzzThread, .accountArea, .unresolvable:
+            dependencies.notificationRouter.route(destination)
+        }
     }
 }

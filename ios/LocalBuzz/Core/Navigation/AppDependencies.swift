@@ -1,3 +1,4 @@
+import FirebaseMessaging
 import Foundation
 
 /// Lightweight composition root — no DI framework, per `IOS_BUILD_PLAN.md`'s
@@ -78,6 +79,13 @@ final class AppDependencies: ObservableObject {
     /// `entitlementRepository` (the thin protocol Home/Gemini quota read) is
     /// this same instance unless a test injects another.
     let revenueCatRepository: RevenueCatEntitlementRepository
+    /// Added in Chunk 13 — notification feed, FCM token and preferences, plus
+    /// the push token service and tap router.
+    let notificationRepository: NotificationRepository
+    let fcmTokenRepository: FcmTokenRepository
+    let notificationPreferencesRepository: NotificationPreferencesRepository
+    let pushTokenService: PushTokenService
+    let notificationRouter: NotificationRouter
 
     init(
         firebaseAvailability: FirebaseAvailability = DefaultFirebaseAvailability(),
@@ -107,7 +115,10 @@ final class AppDependencies: ObservableObject {
         privacyRepository: PrivacyRepository? = nil,
         dataExportRepository: DataExportRepository? = nil,
         accountDeletionRepository: AccountDeletionRepository? = nil,
-        revenueCatClient: RevenueCatClient? = nil
+        revenueCatClient: RevenueCatClient? = nil,
+        notificationRepository: NotificationRepository? = nil,
+        fcmTokenRepository: FcmTokenRepository? = nil,
+        notificationPreferencesRepository: NotificationPreferencesRepository? = nil
     ) {
         self.firebaseAvailability = firebaseAvailability
         self.authRepository = authRepository ?? FirebaseAuthRepositoryImpl(firebaseAvailability: firebaseAvailability)
@@ -176,6 +187,21 @@ final class AppDependencies: ObservableObject {
         self.privacyRepository = privacyRepository ?? PrivacyRepositoryImpl(firebaseAvailability: firebaseAvailability)
         self.dataExportRepository = dataExportRepository ?? DataExportRepositoryImpl(firebaseAvailability: firebaseAvailability)
         self.accountDeletionRepository = accountDeletionRepository ?? AccountDeletionRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.notificationRepository = notificationRepository ?? NotificationRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        let resolvedFcmTokenRepository = fcmTokenRepository ?? FcmTokenRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.fcmTokenRepository = resolvedFcmTokenRepository
+        self.notificationPreferencesRepository = notificationPreferencesRepository
+            ?? NotificationPreferencesRepositoryImpl(firebaseAvailability: firebaseAvailability)
+        self.pushTokenService = PushTokenService(
+            authRepository: self.authRepository,
+            fcmTokenRepository: resolvedFcmTokenRepository,
+            tokenProvider: { firebaseAvailability.isConfigured ? (try? await Messaging.messaging().token()) : nil }
+        )
+        let resolvedAuthRepository = self.authRepository
+        self.notificationRouter = NotificationRouter(
+            deepLinkCoordinator: self.deepLinkCoordinator,
+            isSignedIn: { resolvedAuthRepository.currentUser() != nil }
+        )
         // Begin identity tracking + the first CustomerInfo refresh at launch.
         // Skipped when Firebase isn't configured (previews/tests): the
         // coordinator listens to Firebase Auth.

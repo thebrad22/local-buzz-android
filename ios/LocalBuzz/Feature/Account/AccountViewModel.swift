@@ -30,7 +30,7 @@ final class AccountViewModel: ObservableObject {
         authRepository = dependencies.authRepository
         accountRepository = dependencies.accountRepository
         revenueCatRepository = dependencies.revenueCatRepository
-        sessionCoordinator = SessionCoordinator(authRepository: dependencies.authRepository)
+        sessionCoordinator = SessionCoordinator(authRepository: dependencies.authRepository, pushTokenService: dependencies.pushTokenService)
     }
 
     deinit { observeTask?.cancel(); planTask?.cancel() }

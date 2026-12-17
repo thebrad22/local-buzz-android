@@ -13,5 +13,8 @@ final class DeepLinkCoordinator: ObservableObject {
         if let route = LocalBuzzDeepLinks.resolve(url) { pendingRoute = route }
     }
 
+    /// Programmatic open (notification taps) — same path as a Universal Link.
+    func open(_ route: DetailRoute) { pendingRoute = route }
+
     func consume() { pendingRoute = nil }
 }

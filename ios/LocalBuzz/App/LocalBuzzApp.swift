@@ -3,6 +3,8 @@ import FirebaseCore
 
 @main
 struct LocalBuzzApp: App {
+    @UIApplicationDelegateAdaptor(PushAppDelegate.self) private var pushAppDelegate
+
     init() {
         FirebaseApp.configure()
     }
